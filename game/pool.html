@@ -76,8 +76,8 @@ let strike = null;
 let myGroup = null; // 'solid' or 'stripe', set by the first ball the human pockets
 const OPTS = { table: ['Classic green', 'USDZ table', 'Snooker (CC-BY)'], cue: ['CC0 cue', 'LP cue'], balls: ['Numbered', 'Plain colour'] };
 const CUE_FILES = ['pool-assets/cue2.png', 'pool-assets/cue.png'];
-// Shot power per cue (share of full power): index 0 = CC0 cue (50%), index 1 = LP cue (80%)
-const CUE_POWER = [0.5, 0.8];
+// Shot power per cue (share of full power): index 0 = CC0 cue, index 1 = LP cue (both 100%)
+const CUE_POWER = [1, 1];
 let settings = Object.assign({ table: 0, cue: 0, balls: 0 }, JSON.parse(localStorage.getItem('siyaPool.settings') || '{}'));
 let shooter = 0, shotPocketed = 0, scratched = false, msg = '', drag = null, botTimer = null;
 
