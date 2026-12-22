@@ -15,6 +15,14 @@
   #hud .you { color: #ff8a80; } #hud .bot { color: #90caf9; }
   #msg { min-height: 24px; color: #ffd54a; font-weight: 700; margin: 4px 0 8px; text-align: center; }
   canvas { width: min(96vw, 600px); height: auto; touch-action: none; border-radius: 14px; box-shadow: 0 12px 30px #000c; cursor: crosshair; }
+  /* Phone in landscape: fit the table to the screen height so it does not run off the bottom */
+  @media (orientation: landscape) and (max-height: 520px) {
+    body { padding: 6px 0; }
+    header, #hud { width: min(96vw, 640px); margin: 2px 0; }
+    #hud { font-size: 13px; }
+    canvas { width: auto; height: min(70vh, 340px); max-width: 96vw; }
+    .hint { display: none; }
+  }
   .overlay { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 5; padding: 12px; }
   .overlay[hidden] { display: none; }
   .panel { background: #1d1140; border-radius: 16px; padding: 16px 18px; width: min(92vw, 420px); box-shadow: 0 10px 40px #000; }
