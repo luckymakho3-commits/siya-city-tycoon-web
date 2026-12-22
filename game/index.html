@@ -133,7 +133,7 @@
 </head>
 <body class="menu-open">
 <div id="intro">
-  <video id="intro-video" src="../prototype/roller.mp4" muted playsinline webkit-playsinline preload="auto" aria-label="Siya City Tycoon intro"></video>
+  <video id="intro-video" src="../prototype/roller.mp4" playsinline webkit-playsinline preload="auto" aria-label="Siya City Tycoon intro"></video>
   <button id="intro-skip">Skip</button>
 </div>
 
@@ -257,9 +257,17 @@
   v.addEventListener('ended', finish);
   v.addEventListener('error', finish);
   document.getElementById('intro-skip').onclick = finish;
-  // if the browser blocks autoplay, a tap on the video starts it
-  intro.addEventListener('click', e => { if (e.target.id !== 'intro-skip') v.play().catch(() => {}); });
-  v.play().catch(() => {});
+  // play with sound; if the browser blocks sound on autoplay, play muted and unmute on the first tap
+  v.muted = false;
+  v.play().catch(() => {
+    v.muted = true;
+    v.play().catch(() => {});
+    intro.addEventListener('click', e => {
+      if (e.target.id === 'intro-skip') return;
+      v.muted = false;
+      v.play().catch(() => {});
+    }, { once: true });
+  });
 })();
 // Offline support when the game is hosted as a web app (ignored when opened from a file)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
