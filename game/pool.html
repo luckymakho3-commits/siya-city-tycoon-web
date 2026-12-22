@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Siya Pool</title>
+<link rel="icon" href="logo.webp">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, #2a1450, #0b0520); color: #fff; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+  header { width: min(96vw, 600px); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  h1 { margin: 0; font-size: 22px; color: #ffd54a; letter-spacing: 3px; text-shadow: 0 0 12px #ff9800; }
+  button { background: #37474f; color: #fff; border: 0; border-radius: 10px; padding: 9px 12px; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px #0006; }
+  #hud { width: min(96vw, 600px); display: flex; justify-content: space-around; margin: 12px 0 4px; font-size: 15px; }
+  #hud .you { color: #ff8a80; } #hud .bot { color: #90caf9; }
+  #msg { min-height: 24px; color: #ffd54a; font-weight: 700; margin: 4px 0 8px; text-align: center; }
+  canvas { width: min(96vw, 600px); height: auto; touch-action: none; border-radius: 14px; box-shadow: 0 12px 30px #000c; cursor: crosshair; }
+  .overlay { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 5; padding: 12px; }
+  .overlay[hidden] { display: none; }
+  .panel { background: #1d1140; border-radius: 16px; padding: 16px 18px; width: min(92vw, 420px); box-shadow: 0 10px 40px #000; }
+  .panel h2 { margin: 0 0 4px; color: #ffd54a; font-size: 20px; }
+  .panel h3 { margin: 14px 0 6px; font-size: 14px; color: #c9b8ff; text-transform: uppercase; letter-spacing: 1px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opts button.on { background: #2e7d32; box-shadow: 0 0 0 2px #a5d6a7 inset; }
+  .hint { font-size: 13px; color: #c9b8ff; margin-top: 12px; text-align: center; max-width: 560px; }
+</style>
+</head>
+<body>
+<header>
+  <button onclick="location.href='index.html'">🏠 Home</button>
+  <h1>POOL</h1>
+  <div style="display:flex;gap:8px"><button id="settings-btn" title="Settings">⚙️</button><button id="rack">New game</button></div>
+</header>
+<div id="hud">
+  <span class="you">Siya: <b id="s0">0</b></span>
+  <span>Turn: <b id="turn">Siya</b></span>
+  <span class="bot">Bot: <b id="s1">0</b></span>
+</div>
+<div id="msg"></div>
+<canvas id="t" width="600" height="340"></canvas>
+<div id="settings" class="overlay" hidden>
+  <div class="panel">
+    <h2>Pool settings</h2>
+    <h3>Table</h3><div id="opt-table" class="opts"></div>
+    <h3>Cue stick</h3><div id="opt-cue" class="opts"></div>
+    <h3>Balls</h3><div id="opt-balls" class="opts"></div>
+    <div style="text-align:right;margin-top:16px"><button id="settings-close">Done</button></div>
+  </div>
+</div>
+<p class="hint" style="margin-top:6px;font-size:11px">Table textures: "Snooker Table With Cues and Balls" by dazstacey, CC-BY-4.0. Cue models: "CC0 - Cue Stick" by plaggy, CC-BY-4.0 (<a href="https://sketchfab.com/3d-models/cc0-cue-stick-311d2a1ac8d64037b6b9f8561d6d13ed" style="color:#ffd54a">source</a>); "Cue stick (LP)" by afferu, CC-BY-SA-4.0 (<a href="https://sketchfab.com/3d-models/cue-stick-lp-a0f8e329cb844f3191f12a502f00cae4" style="color:#ffd54a">source</a>).</p>
+<p class="hint">Your turn: drag back from the white ball, then let go to shoot. The further you pull, the harder the shot. Pocket a ball and you shoot again. Pocketing the white ball is a scratch and ends your turn. The player with more balls when the table is clear wins.</p>
+
+<script>
+const cv = document.getElementById('t'), ctx = cv.getContext('2d');
+const W = 600, H = 340, L = 34, R = 566, T = 34, B = 306, BR = 9, PR = 16, MAXPULL = 120;
+const POCKETS = [[L, T], [W / 2, T - 4], [R, T], [L, B], [W / 2, B + 4], [R, B]];
+const HEAD = [160, H / 2];
+const COL = ['', '#f5c400', '#1f4fd1', '#d32f2f', '#6a1b9a', '#ef6c00', '#2e7d32', '#6d1f1f', '#111111'];
+const RACK_ORDER = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
+const NAMES = ['Siya', 'Bot'];
+
+let balls = [], cue = null, score = [0, 0], turn = 0, moving = false, over = false;
+const woodImg = new Image(); woodImg.src = 'pool-assets/table-wood-cc.jpg';
+const tableImg = new Image(); tableImg.src = 'pool-assets/table-basecolor-512.jpg';
+const cueImg = new Image(); cueImg.src = 'pool-assets/cue2.png';
+let tableStyle = 0; // 0 = classic green, 1 = USDZ table texture
+let strike = null;
+let myGroup = null; // 'solid' or 'stripe', set by the first ball the human pockets
+const OPTS = { table: ['Classic green', 'USDZ table', 'Snooker (CC-BY)'], cue: ['CC0 cue', 'LP cue'], balls: ['Numbered', 'Plain colour'] };
+const CUE_FILES = ['pool-assets/cue2.png', 'pool-assets/cue.png'];
+let settings = Object.assign({ table: 0, cue: 0, balls: 0 }, JSON.parse(localStorage.getItem('siyaPool.settings') || '{}'));
+let shooter = 0, shotPocketed = 0, scratched = false, msg = '', drag = null, botTimer = null;
+
+function groupOf(n) { return (n === 0 || n === 8) ? null : (n < 8 ? 'solid' : 'stripe'); }
+function colourOf(n) { return n === 8 ? COL[8] : (n > 8 ? COL[n - 8] : COL[n]); }
+
+function rack() {
+  cue = { n: 0, x: HEAD[0], y: HEAD[1], vx: 0, vy: 0, live: true };
+  balls = [cue];
+  let k = 0;
+  for (let row = 0; row < 5; row++) {
+    for (let j = 0; j <= row; j++) {
+      balls.push({ n: RACK_ORDER[k++], x: 420 + row * BR * 1.85, y: H / 2 + (j - row / 2) * BR * 2.06, vx: 0, vy: 0, live: true });
+    }
+  }
+  score = [0, 0]; turn = 0; moving = false; over = false; drag = null; myGroup = null;
+  if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+  msg = 'Your break! Pull back from the white ball and shoot.';
+  hud();
+}
+
+function hud() {
+  document.getElementById('s0').textContent = score[0];
+  document.getElementById('s1').textContent = score[1];
+  document.getElementById('turn').textContent = over ? 'Game over' : NAMES[turn];
+}
+
+function step() {
+  let any = false;
+  for (const b of balls) {
+    if (!b.live) continue;
+    b.x += b.vx; b.y += b.vy;
+    b.vx *= 0.988; b.vy *= 0.988;
+    if (Math.hypot(b.vx, b.vy) < 0.03) { b.vx = b.vy = 0; } else any = true;
+    if (b.x < L + BR) { b.x = L + BR; b.vx = -b.vx * 0.8; }
+    if (b.x > R - BR) { b.x = R - BR; b.vx = -b.vx * 0.8; }
+    if (b.y < T + BR) { b.y = T + BR; b.vy = -b.vy * 0.8; }
+    if (b.y > B - BR) { b.y = B - BR; b.vy = -b.vy * 0.8; }
+  }
+  // ball-to-ball collisions (equal masses, elastic)
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], c = balls[j];
+      if (!a.live || !c.live) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+      if (d === 0 || d >= 2 * BR) continue;
+      const nx = dx / d, ny = dy / d, over_ = 2 * BR - d;
+      a.x -= nx * over_ / 2; a.y -= ny * over_ / 2;
+      c.x += nx * over_ / 2; c.y += ny * over_ / 2;
+      const vn = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+      if (vn > 0) {
+        a.vx -= vn * nx; a.vy -= vn * ny;
+        c.vx += vn * nx; c.vy += vn * ny;
+      }
+      any = true;
+    }
+  }
+  // pockets
+  for (const b of balls) {
+    if (!b.live) continue;
+    for (const [px, py] of POCKETS) {
+      if (Math.hypot(b.x - px, b.y - py) < PR) {
+        if (b === cue) {
+          cue.x = HEAD[0]; cue.y = HEAD[1]; cue.vx = cue.vy = 0;
+          scratched = true;
+          msg = 'Scratch! White ball back on the spot.';
+        } else {
+          b.live = false; b.vx = b.vy = 0;
+          score[shooter]++; shotPocketed++;
+          const g = groupOf(b.n);
+          if (g && myGroup === null) myGroup = (shooter === 0) ? g : (g === 'solid' ? 'stripe' : 'solid');
+          msg = `${NAMES[shooter]} pocketed ball ${b.n}!`;
+        }
+        hud();
+        break;
+      }
+    }
+  }
+  return any;
+}
+
+function shotStart(who) {
+  shooter = who; shotPocketed = 0; scratched = false; moving = true;
+}
+
+function finishShot() {
+  const left = balls.filter(b => b.live && b.n > 0).length;
+  if (left === 0) {
+    over = true;
+    msg = score[0] === score[1] ? "It's a tie!" : (score[0] > score[1] ? `Siya wins ${score[0]} to ${score[1]}!` : `Bot wins ${score[1]} to ${score[0]}.`);
+    hud();
+    return;
+  }
+  if (scratched || shotPocketed === 0) {
+    turn = 1 - turn;
+    msg = turn === 0 ? 'Your turn. Pull back and let go.' : 'Bot is thinking...';
+  } else {
+    msg = `${NAMES[shooter]} shoots again!`;
+  }
+  hud();
+}
+
+// ---- bot ----
+function botShoot() {
+  const targets = balls.filter(b => b.live && b.n > 0);
+  let best = null;
+  for (const t of targets) {
+    for (const [px, py] of POCKETS) {
+      const d = Math.hypot(px - t.x, py - t.y);
+      if (d === 0) continue;
+      const ux = (px - t.x) / d, uy = (py - t.y) / d;
+      const gx = t.x - ux * 2 * BR, gy = t.y - uy * 2 * BR; // where the cue ball must meet the target
+      const cd = Math.hypot(gx - cue.x, gy - cue.y);
+      const s = d + cd * 0.5 + Math.random() * 25;
+      if (!best || s < best.s) best = { s, gx, gy, cd };
+    }
+  }
+  if (!best) return;
+  const jitter = (Math.random() - 0.5) * 0.08;
+  let dx = best.gx - cue.x, dy = best.gy - cue.y;
+  const a = Math.atan2(dy, dx) + jitter;
+  const pull = Math.min(MAXPULL, 45 + best.cd * 0.3 + Math.random() * 15);
+  const speed = pull / MAXPULL * 15;
+  cue.vx = Math.cos(a) * speed; cue.vy = Math.sin(a) * speed;
+  shotStart(1);
+  msg = 'Bot shoots!';
+  hud();
+}
+
+// ---- input ----
+function toTable(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+cv.addEventListener('pointerdown', e => {
+  if (moving || over || turn !== 0 || strike) return;
+  cv.setPointerCapture(e.pointerId);
+  const p = toTable(e); drag = { x: p.x, y: p.y };
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = toTable(e); drag.x = p.x; drag.y = p.y;
+});
+cv.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const dx = cue.x - drag.x, dy = cue.y - drag.y;
+  const dist = Math.min(Math.hypot(dx, dy), MAXPULL);
+  drag = null;
+  if (dist < 6) return;
+  const len = Math.hypot(dx, dy);
+  strike = { dx: dx / len, dy: dy / len, pull: dist, speed: dist / MAXPULL * 15 };
+});
+
+function applySettings() {
+  if (settings.table >= OPTS.table.length) { settings.table = 0; }
+  tableStyle = settings.table;
+  cueImg.src = CUE_FILES[settings.cue];
+}
+function renderOpts() {
+  for (const key of Object.keys(OPTS)) {
+    const box = document.getElementById('opt-' + key);
+    box.innerHTML = '';
+    OPTS[key].forEach((label, i) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (settings[key] === i) b.classList.add('on');
+      b.onclick = () => {
+        settings[key] = i;
+        localStorage.setItem('siyaPool.settings', JSON.stringify(settings));
+        applySettings(); renderOpts();
+      };
+      box.appendChild(b);
+    });
+  }
+}
+document.getElementById('settings-btn').onclick = () => { renderOpts(); document.getElementById('settings').hidden = false; };
+document.getElementById('settings-close').onclick = () => { document.getElementById('settings').hidden = true; };
+document.getElementById('rack').onclick = () => { if (!moving) rack(); };
+
+// ---- drawing ----
+// skins from the snooker table textures: felt for the playing area, wood for the rails
+const SKINS = {
+  2: { felt: 'pool-assets/table-felt-cc.jpg', rail: 'pool-assets/table-wood-cc.jpg' },
+};
+const skinImgs = {};
+for (const k in SKINS) {
+  skinImgs[k] = { felt: new Image(), rail: new Image() };
+  skinImgs[k].felt.src = SKINS[k].felt; skinImgs[k].rail.src = SKINS[k].rail;
+}
+
+function drawTable() {
+  const sk = skinImgs[tableStyle];
+  if (sk && sk.felt.complete && sk.felt.naturalWidth && sk.rail.complete) {
+    ctx.fillStyle = ctx.createPattern(sk.rail, 'repeat'); ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = ctx.createPattern(sk.felt, 'repeat'); ctx.fillRect(L - 6, T - 6, R - L + 12, B - T + 12);
+    const shade = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 330);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = shade; ctx.fillRect(L - 6, T - 6, R - L + 12, B - T + 12);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(120, T); ctx.lineTo(120, B); ctx.stroke();
+    drawPockets(); return;
+  }
+  if (tableStyle === 1 && tableImg.complete && tableImg.naturalWidth) {
+    // wood rail from the texture, then the felt from the green panel
+    // clean wood rail (from the model's cue wood texture), felt cut from the green panel of the USDZ texture
+    ctx.fillStyle = ctx.createPattern(woodImg, 'repeat'); ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(tableImg, 12, 12, 166, 194, L - 6, T - 6, R - L + 12, B - T + 12); // narrower crop keeps the dark mark at the right edge out
+    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(L - 6, T - 6, R - L + 12, B - T + 12);
+    drawPockets(); return;
+  }
+  const rail = ctx.createLinearGradient(0, 0, 0, H);
+  rail.addColorStop(0, '#8b5a2b'); rail.addColorStop(1, '#4a2a10');
+  ctx.fillStyle = rail; ctx.fillRect(0, 0, W, H);
+  const felt = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 330);
+  felt.addColorStop(0, '#3fa35c'); felt.addColorStop(1, '#1b5e3a');
+  ctx.fillStyle = felt; ctx.fillRect(L - 6, T - 6, R - L + 12, B - T + 12);
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(120, T); ctx.lineTo(120, B); ctx.stroke();
+  drawPockets();
+}
+
+function drawPockets() {
+  for (const [px, py] of POCKETS) {
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(px, py, PR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d4a64a'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+function drawBall(b) {
+  const x = b.x, y = b.y;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.arc(x + 2, y + 3, BR, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, BR);
+  const c = b.n === 0 ? '#ffffff' : colourOf(b.n);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, '#000');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, BR, 0, Math.PI * 2); ctx.fill();
+  if (b.n > 8 && settings.balls === 0) {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, BR, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fillRect(x - BR, y - 3.5, BR * 2, 7);
+    ctx.restore();
+  }
+  if (b.n > 0 && settings.balls === 0) {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.font = 'bold 6.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(b.n), x, y + 0.5);
+  }
+}
+
+function drawStick(dx, dy, pull) {
+  // the cue stick sits behind the white ball, pointing at it; pull moves it back
+  const ang = Math.atan2(dy, dx);
+  const tipX = cue.x - dx * (BR + 3 + pull), tipY = cue.y - dy * (BR + 3 + pull);
+  ctx.save(); ctx.translate(tipX, tipY); ctx.rotate(ang);
+  if (cueImg.complete && cueImg.naturalWidth) ctx.drawImage(cueImg, 120, 40, 120, 180, -260, -6, 260, 12);
+  else { ctx.fillStyle = '#e8c48a'; ctx.fillRect(-260, -6, 260, 12); }
+  ctx.fillStyle = '#1d3b8c'; ctx.fillRect(-5, -3.5, 5, 7); // chalk-blue tip
+  ctx.restore();
+}
+
+// first object ball on the line of travel, if any
+function predictHit(dx, dy) {
+  let best = null;
+  for (const b of balls) {
+    if (!b.live || b === cue) continue;
+    const vx = b.x - cue.x, vy = b.y - cue.y;
+    const t = vx * dx + vy * dy;
+    if (t < 0) continue;
+    const perp = Math.abs(vx * dy - vy * dx);
+    if (perp < 2 * BR && (!best || t < best.t)) best = { b, t, perp };
+  }
+  return best;
+}
+
+function aimColour(hitBall) {
+  if (!hitBall) return 'rgba(255,255,255,0.85)';
+  const n = hitBall.n;
+  if (n === 8) return '#ff5252';                       // the 8 is not the right ball until the table is cleared
+  if (myGroup === null) return '#4caf50';              // groups not picked yet: any object ball is fine
+  return groupOf(n) === myGroup ? '#4caf50' : '#ff5252';
+}
+
+function drawAim() {
+  let dx, dy, pull;
+  if (strike) { dx = strike.dx; dy = strike.dy; pull = strike.pull; drawStick(dx, dy, pull); return; }
+  if (!drag || moving || turn !== 0) return;
+  dx = cue.x - drag.x; dy = cue.y - drag.y;
+  pull = Math.min(Math.hypot(dx, dy), MAXPULL);
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len; dy /= len;
+  const hit = predictHit(dx, dy);
+  const reach = hit ? hit.t - Math.sqrt(Math.max(0, 4 * BR * BR - hit.perp * hit.perp)) : 320;
+  const colour = aimColour(hit ? hit.b : null);
+  ctx.setLineDash([5, 5]); ctx.strokeStyle = colour; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cue.x, cue.y); ctx.lineTo(cue.x + dx * reach, cue.y + dy * reach); ctx.stroke();
+  ctx.setLineDash([]);
+  if (hit) {
+    const gx = cue.x + dx * reach, gy = cue.y + dy * reach;
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(gx, gy, BR, 0, Math.PI * 2); ctx.stroke();
+    let bestP = null;
+    for (const [px, py] of POCKETS) {
+      const d = Math.hypot(px - hit.b.x, py - hit.b.y);
+      if (!bestP || d < bestP.d) bestP = { px, py, d };
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 160);
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = colour; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(hit.b.x, hit.b.y); ctx.lineTo(bestP.px, bestP.py); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = colour; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(bestP.px, bestP.py, PR + 3 + 3 * pulse, 0, Math.PI * 2); ctx.stroke();
+  }
+  drawStick(dx, dy, pull);
+  const p = pull / MAXPULL;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(20, H - 14, 120, 8);
+  ctx.fillStyle = p > 0.75 ? '#ff5252' : '#ffd54a'; ctx.fillRect(20, H - 14, 120 * p, 8);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawTable();
+  for (const b of balls) if (b.live) drawBall(b);
+  drawAim();
+  document.getElementById('msg').textContent = msg;
+}
+
+// ---- loop ----
+function frame() {
+  if (strike) {
+    strike.pull -= 9;
+    if (strike.pull <= 0) {
+      cue.vx = strike.dx * strike.speed; cue.vy = strike.dy * strike.speed;
+      strike = null;
+      shotStart(0); msg = ''; hud();
+    }
+  } else if (moving) {
+    const any = step();
+    if (!any) { moving = false; finishShot(); }
+  } else if (turn === 1 && !over && !botTimer) {
+    botTimer = setTimeout(() => {
+      botTimer = null;
+      if (turn === 1 && !moving && !over) botShoot();
+    }, 1000);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+applySettings();
+rack();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

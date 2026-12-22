@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siya Ludo Glow</title>
+<link rel="icon" type="image/webp" href="logo.webp">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 14px; color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 50% 15%, #2e1a5c 0%, #140a33 55%, #0a0520 100%);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .topbar { width: min(560px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { text-align: center; }
+  .title b { display: block; font-size: 22px; letter-spacing: 1px; color: #ffd54a; text-shadow: 0 0 12px #ffb300; }
+  .title small { font-size: 11px; letter-spacing: 3px; color: #d7c7ff; }
+  .iconbtn {
+    font-size: 13px; padding: 8px 12px; border-radius: 12px; cursor: pointer; color: #fff;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.22); margin: 0;
+  }
+  .iconbtn:hover { background: rgba(255,255,255,.16); }
+  .seats { width: min(560px, 100%); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .seat {
+    border-radius: 14px; padding: 8px; background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12);
+    font-size: 13px; text-align: center; transition: box-shadow .2s, border-color .2s;
+  }
+  .seat.active { box-shadow: 0 0 16px var(--c); border-color: var(--c); }
+  .seat .nm { font-weight: 700; }
+  .seat .dots { display: flex; gap: 4px; justify-content: center; margin: 4px 0 2px; }
+  .seat .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  .seat .dot.off { background: transparent; box-shadow: none; border: 1px solid var(--c); }
+  .seat small { color: #cfc2f0; font-size: 11px; }
+  canvas {
+    width: min(560px, 100%); height: auto; border-radius: 22px; display: block;
+    box-shadow: 0 0 0 2px #b04dff, 0 0 30px rgba(176, 77, 255, .55);
+  }
+  .panel {
+    width: min(560px, 100%); border-radius: 20px; padding: 12px 14px;
+    background: rgba(20, 10, 45, .85); border: 1px solid rgba(255,255,255,.12);
+    display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  }
+  #status { font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #ffd54a; text-shadow: 0 0 10px #ffb300; min-height: 20px; }
+  #die { font-size: 40px; min-height: 48px; filter: drop-shadow(0 0 8px #ffd54a); }
+  #actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #actions button, .primary {
+    font-size: 15px; font-weight: 700; padding: 10px 16px; border: 0; border-radius: 12px; cursor: pointer; color: #1a0f00;
+    background: linear-gradient(180deg, #ffe082, #ffb300); box-shadow: 0 0 14px rgba(255,179,0,.6);
+  }
+  details { width: 100%; font-size: 12px; color: #cfc2f0; }
+  summary { cursor: pointer; }
+  #log { list-style: none; padding: 0; margin: 6px 0 0; max-height: 160px; overflow-y: auto; text-align: left; }
+  #log li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+  #setup {
+    width: min(360px, 100%); text-align: center; padding: 22px; border-radius: 20px;
+    background: rgba(20,10,45,.85); border: 1px solid rgba(255,255,255,.14);
+  }
+  #setup p { color: #d7c7ff; font-size: 14px; }
+  #setup button { margin: 4px; }
+  canvas.flash { animation: flash .9s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px #ffd54a, 0 0 70px #ffd54a; } 100% { box-shadow: 0 0 0 2px #b04dff, 0 0 30px rgba(176,77,255,.55); } }
+  #lucky { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0); opacity: 0; pointer-events: none; z-index: 6;
+    font-size: 40px; font-weight: 900; text-align: center; color: #ffd54a; text-shadow: 0 0 18px #ffb300, 0 0 40px #ff3d6e; white-space: nowrap; }
+  #lucky.show { animation: pop 1.2s ease-out forwards; }
+  @keyframes pop {
+    0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+    20% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+    35% { transform: translate(-50%, -50%) scale(1); }
+    85% { opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.1); opacity: 0; }
+  }
+  #modal { position: fixed; inset: 0; background: rgba(5,2,15,.75); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal-box {
+    background: #1d1040; border-radius: 20px; padding: 22px; width: min(340px, 94vw); text-align: center;
+    box-shadow: 0 0 30px rgba(176,77,255,.6); border: 1px solid rgba(255,255,255,.14);
+  }
+  .modal-box h2 { margin: 0 0 8px; color: #ffd54a; text-shadow: 0 0 10px #ffb300; }
+  .modal-box button { margin: 4px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="iconbtn" onclick="goHome()">🏠 Home</button>
+  <div class="title"><b>LUDO GLOW</b><small>PREMIUM</small></div>
+  <button class="iconbtn" onclick="goHome()">Menu</button>
+</div>
+
+<div id="setup">
+  <p>How many players? You play as Red. The other colours are bots.</p>
+  <button class="primary" data-n="2">2 players</button>
+  <button class="primary" data-n="3">3 players</button>
+  <button class="primary" data-n="4">4 players</button>
+</div>
+
+<div id="wrap" hidden style="display:none;flex-direction:column;align-items:center;gap:12px;width:100%">
+  <div class="seats" id="seats"></div>
+  <canvas id="board" width="600" height="600"></canvas>
+  <div class="panel">
+    <div id="status"></div>
+    <div id="die"></div>
+    <div id="actions"></div>
+    <details>
+      <summary>Game log</summary>
+      <ul id="log"></ul>
+    </details>
+  </div>
+</div>
+
+<div id="modal"></div>
+<div id="lucky"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const canvas = $('board'), ctx = canvas.getContext('2d');
+const S = 40;                                   // 15 x 15 grid, 40px cells on a 600px canvas
+const COL = ['#ff3d6e', '#39ff88', '#ffd54a', '#3ea8ff'];   // red, green, yellow, blue (neon)
+const DARK = ['#3a0f22', '#0c3322', '#3d3010', '#0d2a4a'];
+const NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
+
+// The 52 squares of the outer track, as [row, col]. Each token travels this loop from its start square.
+const TRACK = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+  [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+  [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+  [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+];
+const START = [0, 13, 26, 39];                  // where each colour enters the track
+const SAFE = [0, 8, 13, 21, 26, 34, 39, 47];   // entry squares and star squares: tokens cannot be captured here
+const YARD = [[0, 0], [0, 9], [9, 9], [9, 0]]; // top-left corner of each colour's yard, beside its entry square
+const BASE_OFF = [[1,1],[1,4],[4,1],[4,4]];
+const LANE = [k => [7, 1 + k], k => [1 + k, 7], k => [7, 13 - k], k => [13 - k, 7]]; // home lane, k = 0..4
+
+// Token progress p: -1 = in yard, 0..50 = on track, 51..55 = home lane, 56 = home (finished).
+let seats = [], tok = [], t = 0, over = false, running = false, current = -1;
+
+function cellOf(c, p) {
+  if (p < 0) return null;
+  if (p <= 50) return TRACK[(START[c] + p) % 52];
+  if (p <= 55) return LANE[c](p - 51);
+  return [7, 7];
+}
+function baseOf(c, k) { const [r0, c0] = YARD[c]; return [r0 + BASE_OFF[k][0], c0 + BASE_OFF[k][1]]; }
+function trackIndex(c, p) { return (START[c] + p) % 52; }
+function log(msg) { const li = document.createElement('li'); li.textContent = msg; $('log').prepend(li); }
+function status(msg) { $('status').textContent = msg; }
+
+// ---------- Drawing (neon style) ----------
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function cell(r, c, fill, glow) {
+  const pad = 3;
+  ctx.save();
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 12; }
+  roundRect(c * S + pad, r * S + pad, S - pad * 2, S - pad * 2, 7);
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
+  roundRect(c * S + pad, r * S + pad, S - pad * 2, S - pad * 2, 7); ctx.stroke();
+}
+function draw() {
+  ctx.clearRect(0, 0, 600, 600);
+  // board background
+  ctx.fillStyle = '#1a0f38'; roundRect(0, 0, 600, 600, 22); ctx.fill();
+  // yards
+  YARD.forEach(([r0, c0], c) => {
+    ctx.save();
+    ctx.shadowColor = COL[c]; ctx.shadowBlur = 22;
+    roundRect(c0 * S + 6, r0 * S + 6, 6 * S - 12, 6 * S - 12, 22);
+    ctx.fillStyle = DARK[c]; ctx.fill();
+    ctx.restore();
+    roundRect(c0 * S + 6, r0 * S + 6, 6 * S - 12, 6 * S - 12, 22);
+    ctx.strokeStyle = COL[c]; ctx.lineWidth = 2; ctx.stroke();
+  });
+  // outer track
+  TRACK.forEach(([r, c], i) => {
+    const si = START.indexOf(i);
+    const star = SAFE.includes(i) && si < 0;
+    cell(r, c, si >= 0 ? COL[si] : (star ? '#4b2f8f' : '#2b1c58'), si >= 0 ? COL[si] : null);
+    if (star) {
+      ctx.fillStyle = '#ffd54a'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('★', (c + 0.5) * S, (r + 0.5) * S + 1);
+    }
+  });
+  // home lanes
+  for (let c = 0; c < 4; c++) for (let k = 0; k < 5; k++) { const [r, cc] = LANE[c](k); cell(r, cc, COL[c], COL[c]); }
+  // centre
+  ctx.fillStyle = '#120a2c'; ctx.fillRect(6 * S, 6 * S, 3 * S, 3 * S);
+  const tri = [[6*S, 6*S, 6*S, 9*S], [6*S, 6*S, 9*S, 6*S], [9*S, 6*S, 9*S, 9*S], [6*S, 9*S, 9*S, 9*S]];
+  tri.forEach((q, c) => {
+    ctx.save(); ctx.shadowColor = COL[c]; ctx.shadowBlur = 14;
+    ctx.fillStyle = COL[c]; ctx.beginPath();
+    ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.lineTo(7.5 * S, 7.5 * S); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('HOME', 7.5 * S, 7.5 * S);
+  // yard holes
+  for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) {
+    const [r, cc] = baseOf(c, k);
+    ctx.beginPath(); ctx.arc((cc + 0.5) * S, (r + 0.5) * S, S * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d0722'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  // tokens
+  seats.forEach(c => {
+    for (let k = 0; k < 4; k++) {
+      const p = tok[c][k];
+      const [r, cc] = p < 0 ? baseOf(c, k) : cellOf(c, p);
+      const dx = ((k % 2) - 0.5) * S * 0.36, dy = ((k >> 1) - 0.5) * S * 0.36;
+      const x = (cc + 0.5) * S + dx, y = (r + 0.5) * S + dy, rad = S * 0.24;
+      ctx.save();
+      ctx.shadowColor = COL[c]; ctx.shadowBlur = 16;
+      const g = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.35, rad * 0.1, x, y, rad);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, COL[c]); g.addColorStop(1, COL[c]);
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+function renderSeats() {
+  $('seats').innerHTML = seats.map(c => {
+    const home = tok[c].filter(p => p === 56).length;
+    const dots = tok[c].map((p, k) => `<span class="dot ${p === 56 ? '' : (p === -1 ? 'off' : '')}"></span>`).join('');
+    const who = c === 0 ? 'You' : 'Bot ' + NAMES[c];
+    return `<div class="seat ${c === current ? 'active' : ''}" style="--c:${COL[c]}">` +
+      `<div class="nm">${who}</div><div class="dots">${dots}</div><small>${home} / 4 home</small></div>`;
+  }).join('');
+}
+function render() { draw(); renderSeats(); }
+
+// ---------- Rules ----------
+function legalMoves(c, r) {
+  const moves = [];
+  tok[c].forEach((p, k) => {
+    if (p === -1) { if (r === 6) moves.push({ k, np: 0 }); }
+    else if (p + r <= 56) moves.push({ k, np: p + r });
+  });
+  return moves;
+}
+function enemyAt(c, idx) {
+  return seats.some(o => o !== c && tok[o].some(q => q >= 0 && q <= 50 && trackIndex(o, q) === idx));
+}
+function applyMove(c, m) {
+  const from = tok[c][m.k];
+  tok[c][m.k] = m.np;
+  if (m.np <= 50) {
+    const idx = trackIndex(c, m.np);
+    if (!SAFE.includes(idx)) {
+      seats.forEach(o => {
+        if (o === c) return;
+        tok[o].forEach((q, j) => {
+          if (q >= 0 && q <= 50 && trackIndex(o, q) === idx) { tok[o][j] = -1; log(`${NAMES[c]} captured ${NAMES[o]} token ${j + 1}!`); }
+        });
+      });
+    }
+  }
+  if (m.np === 56) log(`${NAMES[c]} token ${m.k + 1} reached home!`);
+  else if (from === -1) log(`${NAMES[c]} brought out token ${m.k + 1}`);
+}
+function label(c, m) {
+  const p = tok[c][m.k];
+  if (p === -1) return `Bring out token ${m.k + 1}`;
+  if (m.np === 56) return `Bring token ${m.k + 1} home`;
+  return `Move token ${m.k + 1}`;
+}
+function botPick(c, moves) {
+  const score = m => {
+    let s = m.np;
+    if (m.np === 56) s += 100;
+    if (m.np <= 50 && !SAFE.includes(trackIndex(c, m.np)) && enemyAt(c, trackIndex(c, m.np))) s += 50;
+    if (tok[c][m.k] === -1) s += 30;
+    return s;
+  };
+  return moves.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+// ---------- Prompts ----------
+function ask(options) {
+  return new Promise(resolve => {
+    const box = $('actions'); box.innerHTML = '';
+    options.forEach(o => {
+      const b = document.createElement('button');
+      b.textContent = o.label; b.dataset.id = o.id;
+      b.onclick = () => { box.innerHTML = ''; resolve(o.id); };
+      box.appendChild(b);
+    });
+  });
+}
+// Lucky six: banner, board flash and a short chime.
+function luckySix(c) {
+  const el = $('lucky');
+  el.textContent = `LUCKY SIX! ${c === 0 ? 'You' : 'Bot ' + NAMES[c]}`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  canvas.classList.remove('flash'); void canvas.offsetWidth; canvas.classList.add('flash');
+  log(`${NAMES[c]} rolled a LUCKY SIX!`);
+  if (localStorage.getItem('siyaTycoon.sound') === 'off') return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [523, 659, 784, 1046].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.start(t); o.stop(t + 0.3);
+    });
+  } catch (e) { /* no audio available */ }
+}
+
+// Victory coins go into the tycoon game's saved profile, if one exists.
+function addCoins(n) {
+  try {
+    const p = JSON.parse(localStorage.getItem('siyaTycoon.profile') || 'null');
+    if (!p) return false;
+    p.gold = (p.gold || 0) + n;
+    localStorage.setItem('siyaTycoon.profile', JSON.stringify(p));
+    return true;
+  } catch (e) { return false; }
+}
+
+function endGame(winner) {
+  over = true;
+  const coins = winner === 0 ? 200 : 0;
+  const saved = coins ? addCoins(coins) : false;
+  if (coins) log(`Victory bonus: +${coins} gold${saved ? ' added to your profile' : ' (create a player in the tycoon game to save coins)'}`);
+  log(`${NAMES[winner]} wins the game!`);
+  status(`${NAMES[winner]} wins!`);
+  const m = $('modal');
+  m.innerHTML = `<div class="modal-box"><h2>${NAMES[winner]} wins!</h2>` +
+    `<p>${winner === 0 ? 'Well played, Siya! +200 gold' + (saved ? ' added to your profile.' : ' (create a player in the tycoon game to save it).') : 'The bots took this one.'}</p>` +
+    `<button class="primary" onclick="location.reload()">Play again</button> <button class="iconbtn" onclick="goHome(true)">Main menu</button></div>`;
+  m.style.display = 'flex';
+}
+
+// ---------- Dice sound (made in the browser; the tycoon game's Sound effects setting turns it off) ----------
+let audioCtx = null;
+function diceSound(ms = 1300) {
+  if (localStorage.getItem('siyaTycoon.sound') === 'off') return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { return; }
+  const t0 = audioCtx.currentTime, n = 22;
+  for (let i = 0; i < n; i++) {
+    const when = t0 + (ms / 1000) * Math.pow(i / n, 1.6);
+    const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.05), audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.exp(-j / (d.length * 0.15));
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const f = audioCtx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.value = 1800 + Math.random() * 1800; f.Q.value = 1.2;
+    const g = audioCtx.createGain(); g.gain.value = 0.5 * (1 - i / n) + 0.15;
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(when);
+  }
+}
+
+// ---------- Turns ----------
+async function playTurn(c, human) {
+  current = c; render();
+  let sixes = 0;
+  while (true) {
+    if (human) { status('Your turn: roll the dice'); await ask([{ id: 'roll', label: '🎲 Roll' }]); }
+    else { status(`Bot ${NAMES[c]} is rolling`); await sleep(500); }
+    diceSound();
+    const r = 1 + Math.floor(Math.random() * 6);
+    $('die').innerHTML = `<img src="dice.webp" alt="" style="height:44px;vertical-align:middle"> <span style="vertical-align:middle">${r}</span>`;
+    if (r === 6) luckySix(c);
+    sixes = r === 6 ? sixes + 1 : 0;
+    if (sixes === 3) { log(`${NAMES[c]} rolled three 6s and loses the turn`); return; }
+    const moves = legalMoves(c, r);
+    if (!moves.length) {
+      log(`${NAMES[c]} rolled ${r} and has no move`);
+      if (r === 6) continue;
+      return;
+    }
+    let m;
+    if (human) {
+      if (moves.length === 1) m = moves[0];
+      else { status('Tap a move'); const i = await ask(moves.map((mv, i) => ({ id: String(i), label: label(c, mv) }))); m = moves[Number(i)]; }
+    } else {
+      await sleep(350);
+      m = botPick(c, moves);
+    }
+    applyMove(c, m);
+    render();
+    if (tok[c].every(p => p === 56)) { endGame(c); return; }
+    if (r !== 6) return;
+  }
+}
+async function gameLoop() {
+  while (!over) {
+    const c = seats[t];
+    await playTurn(c, c === 0);
+    if (over) break;
+    t = (t + 1) % seats.length;
+  }
+}
+
+// ---------- Setup and navigation ----------
+function start(n) {
+  seats = n === 2 ? [0, 2] : [0, 1, 2, 3].slice(0, n);
+  tok = [[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]];
+  running = true;
+  $('setup').style.display = 'none';
+  $('wrap').style.display = 'flex';
+  log(`Game start: ${seats.map(c => NAMES[c]).join(', ')}. Red goes first.`);
+  render();
+  gameLoop();
+}
+function goHome(skipConfirm) {
+  if (!skipConfirm && running && !over && !confirm('Go to the main menu? This game will end.')) return;
+  location.href = 'index.html';
+}
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => start(Number(b.dataset.n)));
+draw();
+</script>
+</body>
+</html>

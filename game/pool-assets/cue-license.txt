@@ -1,0 +1,11 @@
+Model Information:
+* title:	Cue stick (LP)
+* source:	https://sketchfab.com/3d-models/cue-stick-lp-a0f8e329cb844f3191f12a502f00cae4
+* author:	afferu (https://sketchfab.com/afferu)
+
+Model License:
+* license type:	CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
+* requirements:	Author must be credited. Modified versions must have the same license. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Cue stick (LP)" (https://sketchfab.com/3d-models/cue-stick-lp-a0f8e329cb844f3191f12a502f00cae4) by afferu (https://sketchfab.com/afferu) licensed under CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)

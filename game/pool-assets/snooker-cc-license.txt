@@ -1,0 +1,11 @@
+Model Information:
+* title:	Snooker Table With Cues and Balls
+* source:	https://sketchfab.com/3d-models/snooker-table-with-cues-and-balls-083be0b2a9fa41d8b9820e7568949b48
+* author:	dazstacey (https://sketchfab.com/dazstacey)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Snooker Table With Cues and Balls" (https://sketchfab.com/3d-models/snooker-table-with-cues-and-balls-083be0b2a9fa41d8b9820e7568949b48) by dazstacey (https://sketchfab.com/dazstacey) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

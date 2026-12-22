@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siya City Tycoon</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#2e7d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Siya Tycoon">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="icon" type="image/webp" href="logo.webp">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; font-family: system-ui, -apple-system, sans-serif; background: #eaf6e9; color: #222; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+  /* 3D table look: tilted board on a dark wood surround with gold trim */
+  #board { display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr); width: min(680px, 96vw); aspect-ratio: 1; gap: 3px; padding: 8px; background: linear-gradient(160deg, #6b3f1d, #3b2110); border-radius: 18px; border: 3px solid #d4a64a; box-shadow: 0 18px 30px #0008, inset 0 0 0 2px #0006; transform: perspective(900px) rotateX(24deg); transform-origin: 50% 80%; margin: 18px 0 40px; }
+  .center { grid-column: 2 / 11; grid-row: 2 / 11; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at center, #3f9a58, #1f6236); color: #fff; border-radius: 10px; padding: 10px; text-align: center; box-shadow: inset 0 0 20px #0008; border: 2px solid #d4a64a; }
+  .center h1, .center h2, .center p { color: #fff; }
+  .center h1 { margin: 0; font-size: 20px; color: #ffd54a; text-shadow: 0 2px 4px #0008; }
+  .roller { display: flex; align-items: center; gap: 12px; }
+  .roller-img { display: none; }  /* roller video removed from the centre; the 3D dice replace it */
+  .roller-img.shake { animation: shake 0.3s infinite; }
+  @keyframes shake { 0%,100% { transform: rotate(0deg); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+  #dice { display: flex; gap: 10px; min-height: 50px; }
+  .die { width: 48px; height: 48px; border-radius: 10px; background: #fff; box-shadow: 0 2px 6px #0003; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  #status { font-size: 14px; min-height: 20px; font-weight: 600; }
+  #actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  button { font-size: 14px; padding: 9px 14px; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; cursor: pointer; }
+  button[data-id="skip"], button[data-id="pass"] { background: #757575; }
+  button:hover { filter: brightness(1.1); }
+  /* wooden tiles with a raised edge, like the reference board */
+  .tile { position: relative; background: linear-gradient(170deg, #f1d9a8, #c99a5c); border-radius: 6px; padding: 3px; font-size: 9px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 3px 0 #7a4b22, 0 5px 6px #0006; border-bottom: 1px solid #6b3f1d; }
+  .tile.special { background: linear-gradient(170deg, #fff3c4, #e3b862); }
+  .tile .band { height: 7px; margin: -3px -3px 2px; box-shadow: inset 0 -2px 0 #0004; }
+  .tile .icon { width: 26px; height: 26px; margin: 0 auto 2px; border-radius: 4px; overflow: hidden; }
+  .tile .icon svg { display: block; width: 100%; height: 100%; }
+  .tile .name { font-weight: 600; line-height: 1.1; }
+  .tile .price { font-size: 8px; color: #555; margin-top: auto; }
+  .tile .houses { font-size: 9px; min-height: 11px; }
+  .tile.buildable { cursor: pointer; }
+  .tokens { position: absolute; bottom: 2px; left: 2px; display: flex; gap: 2px; flex-wrap: wrap; max-width: 92%; }
+  /* 3D-look player pieces: glossy sphere with a shadow */
+  .tok { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #fff; color: #fff; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 1px #000a; background-blend-mode: normal; box-shadow: inset -3px -3px 4px #0006, inset 2px 2px 3px #fff8, 0 3px 4px #0008; }
+  /* 3D dice from the dice image, with the rolled number on the face corner */
+  .die { width: 64px; height: 64px; background: url(dice.webp) center / contain no-repeat; display: flex; align-items: flex-end; justify-content: flex-end; filter: drop-shadow(0 6px 6px #0006); }
+  .die span { font-size: 16px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; padding: 0 4px; }
+  .side { width: 300px; max-width: 96vw; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px #0002; }
+  .side h3 { margin: 12px 0 6px; font-size: 15px; }
+  .portrait { width: 100%; height: 170px; object-fit: cover; object-position: center 35%; border-radius: 12px; }
+  .pl { padding: 6px 8px; margin-bottom: 6px; background: #f5f5f5; border-radius: 8px; font-size: 13px; }
+  .pl small { color: #555; }
+  #log { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 12px; }
+  #log li { padding: 3px 0; border-bottom: 1px solid #eee; }
+  .hint { font-size: 12px; color: #666; margin-top: 10px; }
+  details.sec summary { font-size: 15px; font-weight: 700; padding: 6px 0; cursor: pointer; }
+  #modal { position: fixed; inset: 0; background: #0008; display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal-box { background: #fff; border-radius: 16px; padding: 20px; width: min(360px, 94vw); text-align: center; box-shadow: 0 8px 30px #0006; }
+  .modal-box h2 { margin: 0 0 8px; font-size: 20px; color: #2e7d32; }
+  .modal-box .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; border-bottom: 1px solid #eee; }
+  .modal-box .mbtns { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  body.menu-open #board, body.menu-open .side { display: none; }
+  #menu { position: fixed; inset: 0; background: linear-gradient(160deg, #1b5e20, #0d47a1); display: none; align-items: flex-start; justify-content: center; padding: 16px; z-index: 5; overflow: auto; }
+  .menu-card { margin: auto; }
+  body.menu-open #menu { display: flex; }
+  .menu-card { background: #fff; color: #222; border-radius: 18px; padding: 22px; width: min(420px, 94vw); text-align: center; box-shadow: 0 10px 30px #0008; }
+  .menu-card h1 { margin: 0 0 4px; color: #2e7d32; font-size: 26px; }
+  .menu-card h2 { margin: 0 0 6px; font-size: 20px; color: #2e7d32; }
+  .menu-btns { display: grid; gap: 10px; margin-top: 14px; }
+  .menu-btns button, .menu-card > button { font-size: 16px; padding: 12px; width: 100%; }
+  .menu-btns button:disabled { background: #9e9e9e; cursor: default; }
+  .menu-card > button.secondary { background: #757575; margin-top: 10px; }
+  .field { text-align: left; margin-top: 12px; font-size: 14px; }
+  .field input { width: 100%; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 8px; margin-top: 4px; }
+  .avatars { display: flex; gap: 12px; margin-top: 8px; justify-content: center; }
+  .avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 4px solid transparent; cursor: pointer; background: #fff; }
+  .avatar.sel { border-color: #e8453c; }
+  .stat-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee; font-size: 14px; text-align: left; }
+  .msg { color: #c62828; font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .lb { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .lb th, .lb td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; }
+  #quit-btn.home-btn { position: fixed; top: 10px; left: 10px; z-index: 4; width: auto; margin: 0; padding: 8px 12px; background: #37474f; box-shadow: 0 2px 6px #0004; }
+  body.menu-open #quit-btn { display: none; }
+  .game-logo { width: 100%; max-width: 260px; height: auto; border-radius: 16px; margin: 0 auto 6px; display: block; }
+  .dice-icon { width: 110px; height: 110px; background-image: url(dice.webp); background-repeat: no-repeat; background-size: contain; background-position: center; }
+  .dice-icon.spin { animation: tumble 0.5s linear infinite; }
+  @keyframes tumble { 0% { transform: rotate(0deg); } 50% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg); } }
+  .welcome-video { display: block; width: 100%; height: min(36vh, 280px); object-fit: contain; border-radius: 12px; background: #000; margin-bottom: 8px; }
+  .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+  .day { border: 2px solid #ddd; border-radius: 10px; padding: 6px 4px; font-size: 12px; }
+  .day.today { border-color: #2e7d32; background: #e8f5e9; }
+  .day.done { opacity: 0.5; }
+  .ach { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .ach.got { background: #fff8e1; }
+  .ach .badge { font-size: 22px; width: 30px; text-align: center; }
+  .ach-reward { margin-left: auto; font-size: 12px; color: #555; white-space: nowrap; }
+  .avatar.locked { filter: grayscale(1) brightness(0.6); opacity: 0.6; }
+  .avatar.gold { filter: sepia(1) saturate(3) hue-rotate(-10deg); }
+  .avatar.gold.locked { filter: grayscale(1) brightness(0.6); }
+  /* Phone layout: smaller tiles and dice, Home button above the board, shorter sidebar */
+  @media (max-width: 700px) {
+    body { padding: 56px 6px 8px; gap: 8px; }
+    #quit-btn.home-btn { top: 8px; left: 8px; padding: 6px 10px; font-size: 13px; }
+    #board { width: 100%; padding: 4px; gap: 2px; transform: perspective(700px) rotateX(16deg); margin: 10px 0 24px; }
+    .tile { font-size: 6.5px; padding: 2px; border-radius: 4px; }
+    .tile .band { height: 5px; margin: -2px -2px 1px; }
+    .tile .icon { display: none; }
+    .tile .name { font-size: 6.5px; overflow: hidden; max-height: 2.4em; }
+    .tile .price { font-size: 6px; }
+    .tile .houses { font-size: 7px; min-height: 8px; }
+    .center { padding: 6px; gap: 6px; }
+    .center h1 { font-size: 15px; }
+    .roller-img { width: 96px; height: 96px; }
+    .dice-icon { width: 70px; height: 70px; }
+    .die { width: 36px; height: 36px; font-size: 20px; }
+    #dice { min-height: 40px; }
+    .side { width: 100%; padding: 10px; }
+    .portrait { height: 110px; }
+    details.sec { margin-bottom: 6px; }
+    details.sec summary { font-size: 15px; font-weight: 700; padding: 8px 2px; border-bottom: 1px solid #ddd; cursor: pointer; }
+    .pl { font-size: 12px; padding: 4px 6px; margin-bottom: 4px; }
+    #log { max-height: 140px; }
+    .hint { display: none; }
+    #actions button, button { padding: 8px 12px; font-size: 14px; }
+  }
+</style>
+</head>
+<body class="menu-open">
+
+<section id="menu">
+  <div class="menu-card" id="scr-main" hidden>
+    <video class="welcome-video" src="../prototype/roller.mp4" autoplay muted loop playsinline aria-label="Welcome to Siya City Tycoon"></video>
+    <img class="game-logo" src="logo.webp" alt="Siya City Tycoon logo">
+    <p>Welcome back, <b id="welcome"></b></p>
+    <div class="menu-btns">
+      <button id="btn-play">PLAY GAME</button>
+      <button id="btn-ludo">LUDO</button>
+      <button id="btn-pool">POOL</button>
+      <button id="btn-single">SINGLE PLAYER</button>
+      <button id="btn-multi" disabled>MULTIPLAYER (coming soon)</button>
+      <button id="btn-daily">DAILY REWARDS</button>
+      <button id="btn-profile">MY PROFILE</button>
+      <button id="btn-achv">ACHIEVEMENTS</button>
+      <button id="btn-board">LEADERBOARD</button>
+      <button id="btn-settings">SETTINGS</button>
+    </div>
+  </div>
+
+  <div class="menu-card" id="scr-profile" hidden>
+    <h2 id="profile-title">My profile</h2>
+    <div class="field">Username (2–16 letters or numbers)
+      <input id="pname" maxlength="16" autocomplete="off">
+    </div>
+    <div class="field">Avatar</div>
+    <div class="avatars" id="avatars"></div>
+    <div id="profile-stats"></div>
+    <div class="msg" id="profile-msg"></div>
+    <button id="profile-save">Save</button>
+    <button class="secondary" id="profile-back" data-back>Back</button>
+  </div>
+
+  <div class="menu-card" id="scr-board" hidden>
+    <h2>Leaderboard</h2>
+    <p style="font-size:12px;color:#666;margin:0">Saved on this device. Online rankings come with multiplayer.</p>
+    <table class="lb" id="lb"></table>
+    <button class="secondary" data-back>Back</button>
+  </div>
+
+  <div class="menu-card" id="scr-settings" hidden>
+    <h2>Settings</h2>
+    <label style="display:flex;gap:8px;justify-content:center;align-items:center;font-size:15px;margin-top:10px">
+      <input type="checkbox" id="sound"> Sound effects
+    </label>
+    <p style="font-size:12px;color:#666">Sound playback comes in a later phase; this saves your choice.</p>
+    <button id="reset-btn" style="background:#c62828">Reset saved progress</button>
+    <button class="secondary" data-back>Back</button>
+  </div>
+
+  <div class="menu-card" id="scr-players" hidden>
+    <h2>How many players?</h2>
+    <p style="font-size:13px;color:#555">You play as Siya. The other seats are bots on this device.</p>
+    <div class="menu-btns">
+      <button data-count="2">2 players</button>
+      <button data-count="3">3 players</button>
+      <button data-count="4">4 players</button>
+      <button data-count="5">5 players</button>
+      <button data-count="6">6 players</button>
+    </div>
+    <button class="secondary" data-back>Back</button>
+  </div>
+
+  <div class="menu-card" id="scr-daily" hidden>
+    <h2>Daily rewards</h2>
+    <div id="daily-grid" class="daily-grid"></div>
+    <p id="daily-msg" style="font-size:13px;color:#555;min-height:18px"></p>
+    <button id="daily-claim">Claim</button>
+    <button class="secondary" data-back>Back</button>
+  </div>
+
+  <div class="menu-card" id="scr-achv" hidden>
+    <h2>Achievements</h2>
+    <div id="ach-list"></div>
+    <button class="secondary" data-back>Back</button>
+  </div>
+</section>
+
+<div id="board">
+  <div class="center">
+    <h1>SIYA CITY TYCOON</h1>
+    <div class="roller">
+      <video id="roller-img" class="roller-img" src="../prototype/roller.mp4" muted loop playsinline preload="auto" aria-label="Siya rolling the dice"></video>
+      <div id="dice"></div>
+      <div id="dice-icon" class="dice-icon" hidden></div>
+    </div>
+    <div id="status"></div>
+    <div id="actions"></div>
+  </div>
+</div>
+
+<aside class="side">
+  <img class="portrait" src="../prototype/siya.webp" alt="Siya">
+  <details open class="sec">
+    <summary>Players</summary>
+    <div id="info"></div>
+  </details>
+  <details class="sec">
+    <summary>Game log</summary>
+    <ul id="log"></ul>
+  </details>
+  <p class="hint">Tap <b>Roll dice</b> on your turn. Landing on an unowned property opens a purchase window. Rent goes to the owner. On your roll step, tap a property you own to add a house (half the price) or a hotel after 4 houses (full price). The game ends after 40 rounds, or when only one player is still in the game.</p>
+  <button id="quit-btn" class="home-btn">🏠 Home</button>
+</aside>
+
+<div id="modal"></div>
+
+<script>
+// Offline support when the game is hosted as a web app (ignored when opened from a file)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+}
+
+// ---------- Money: rands (R). Starting cash, gold and salary are from the master script. ----------
+const START_CASH = 20000;
+const START_GOLD = 100;
+const SALARY = 2000;
+const MAX_ROUNDS = 40;
+
+// ---------- Board: 40 spaces ----------
+const PROP_NAMES = [
+  'Sunny Street', 'Lemon Café', 'Bus Stop', 'Mango Market', 'Bakery', 'Toy Shop', 'Park View', 'Salon',
+  'Siya Tower', 'Rooftop Garden', 'Ice Cream Cove', 'Harbour View', 'Cinema Lane', 'Lantern Row',
+  'Riverside Walk', 'Pizza Corner', 'Book Nook', 'Bike Hub', 'Garden Court', 'Clock Tower Plaza',
+  'Music Street', 'Sunset Hill', 'Fountain Square', 'Coral Bay', 'Pearl Avenue', 'Stargaze Heights',
+  'Maple Crescent', 'Kite Field'
+];
+const GROUP_COLORS = ['#f28b82', '#fbbc04', '#34a853', '#4285f4', '#a142f4', '#ff6d00', '#00acc1'];
+const SPECIAL = {
+  0: { t: 'start', n: 'START' },
+  2: { t: 'chance', n: 'Chance' },
+  4: { t: 'tax', n: 'Income Tax', a: 2000 },
+  7: { t: 'chance', n: 'Chance' },
+  10: { t: 'jail', n: 'POLICE' },
+  17: { t: 'chance', n: 'Chance' },
+  20: { t: 'free', n: 'Free Parking' },
+  22: { t: 'chance', n: 'Chance' },
+  30: { t: 'goto', n: 'Go to Police' },
+  33: { t: 'chance', n: 'Chance' },
+  36: { t: 'tax', n: 'Luxury Tax', a: 750 },
+  38: { t: 'chance', n: 'Chance' }
+};
+const TILES = [];
+let k = 0;
+for (let i = 0; i < 40; i++) {
+  if (SPECIAL[i]) { TILES.push({ ...SPECIAL[i] }); continue; }
+  const price = 600 + 120 * k;
+  TILES.push({ n: PROP_NAMES[k], t: 'prop', p: price, r: Math.round(price * 0.1), c: GROUP_COLORS[Math.floor(k / 4) % GROUP_COLORS.length] });
+  k++;
+}
+// Grid cell [row, col] for each of the 40 ring spaces, starting at the bottom-right corner.
+const COORDS = [];
+for (let c = 11; c >= 1; c--) COORDS.push([11, c]);
+for (let r = 10; r >= 2; r--) COORDS.push([r, 1]);
+for (let c = 1; c <= 11; c++) COORDS.push([1, c]);
+for (let r = 2; r <= 10; r++) COORDS.push([r, 11]);
+const POLICE_POS = 10;
+
+// ---------- Picture icons (SVG) ----------
+const ICONS = {
+  park: '<rect width="40" height="40" fill="#b7e4a0"/><rect x="0" y="30" width="40" height="10" fill="#8bc34a"/><ellipse cx="22" cy="30" rx="14" ry="5" fill="#4fc3f7"/><rect x="7" y="14" width="3" height="12" fill="#795548"/><circle cx="8.5" cy="11" r="6" fill="#2e7d32"/><rect x="31" y="16" width="3" height="10" fill="#795548"/><circle cx="32.5" cy="13" r="6" fill="#43a047"/>',
+  street: '<rect width="40" height="40" fill="#c8e6c9"/><rect x="3" y="18" width="14" height="16" fill="#f4a261"/><polygon points="1,18 10,8 19,18" fill="#c0392b"/><rect x="22" y="14" width="15" height="20" fill="#e9c46a"/><polygon points="20,14 29.5,5 39,14" fill="#2a9d8f"/>',
+  cafe: '<rect width="40" height="40" fill="#fff3e0"/><path d="M9 14h18v10a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7z" fill="#8d6e63"/><path d="M27 16h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#8d6e63" stroke-width="2.5"/>',
+  bakery: '<rect width="40" height="40" fill="#fff8e1"/><ellipse cx="20" cy="22" rx="14" ry="9" fill="#d4a04a"/><path d="M12 18l4 6M20 16v8M28 18l-4 6" stroke="#b07d2b" stroke-width="2"/>',
+  toy: '<rect width="40" height="40" fill="#fce4ec"/><rect x="8" y="18" width="24" height="16" fill="#e91e63"/><rect x="8" y="14" width="24" height="5" fill="#f48fb1"/><rect x="18" y="14" width="4" height="20" fill="#fff59d"/>',
+  bus: '<rect width="40" height="40" fill="#e3f2fd"/><rect x="6" y="12" width="28" height="18" rx="3" fill="#fbc02d"/><rect x="9" y="15" width="8" height="6" fill="#90caf9"/><rect x="19" y="15" width="8" height="6" fill="#90caf9"/><circle cx="12" cy="31" r="3" fill="#333"/><circle cx="28" cy="31" r="3" fill="#333"/>',
+  market: '<rect width="40" height="40" fill="#e8f5e9"/><circle cx="14" cy="24" r="6" fill="#ef5350"/><circle cx="26" cy="24" r="6" fill="#ff9800"/><circle cx="20" cy="17" r="5" fill="#7cb342"/>',
+  salon: '<rect width="40" height="40" fill="#f3e5f5"/><circle cx="13" cy="28" r="4" fill="none" stroke="#8e24aa" stroke-width="2.5"/><circle cx="27" cy="28" r="4" fill="none" stroke="#8e24aa" stroke-width="2.5"/><path d="M16 25L30 8M24 25L10 8" stroke="#8e24aa" stroke-width="2.5"/>',
+  tower: '<rect width="40" height="40" fill="#e3f2fd"/><rect x="14" y="8" width="12" height="28" fill="#5c6bc0"/><rect x="17" y="4" width="6" height="5" fill="#3949ab"/>',
+  garden: '<rect width="40" height="40" fill="#e8f5e9"/><rect x="8" y="26" width="24" height="8" fill="#8d6e63"/><circle cx="14" cy="18" r="6" fill="#43a047"/><circle cx="22" cy="14" r="7" fill="#66bb6a"/><circle cx="28" cy="20" r="5" fill="#2e7d32"/>',
+  icecream: '<rect width="40" height="40" fill="#e0f7fa"/><path d="M13 22h14l-7 14z" fill="#d7a86e"/><circle cx="20" cy="16" r="8" fill="#f8bbd0"/><circle cx="15" cy="13" r="5" fill="#fff9c4"/>',
+  start: '<rect width="40" height="40" fill="#2e7d32"/><path d="M8 20h20M20 12l8 8-8 8" stroke="#fff" stroke-width="4" fill="none"/>',
+  boom: '<rect width="40" height="40" fill="#ffebee"/><polygon points="20,3 24,14 34,9 28,19 38,24 27,26 30,37 20,30 10,37 13,26 2,24 12,19 6,9 16,14" fill="#ff7043"/>',
+  shop: '<rect width="40" height="40" fill="#f3e5f5"/><rect x="6" y="18" width="28" height="16" fill="#ab47bc"/><path d="M4 18l4-8h24l4 8z" fill="#e53935"/><rect x="16" y="24" width="8" height="10" fill="#fff"/>',
+  tax: '<rect width="40" height="40" fill="#fff3e0"/><rect x="9" y="10" width="22" height="22" rx="2" fill="#fff" stroke="#6d4c41" stroke-width="2"/><path d="M14 17h12M14 22h12M14 27h8" stroke="#6d4c41" stroke-width="2"/>',
+  question: '<rect width="40" height="40" fill="#eceff1"/><text x="20" y="31" font-size="30" font-weight="700" text-anchor="middle" fill="#546e7a">?</text>',
+  jail: '<rect width="40" height="40" fill="#e8eaf6"/><rect x="8" y="8" width="24" height="24" fill="none" stroke="#3949ab" stroke-width="3"/><path d="M14 8v24M20 8v24M26 8v24" stroke="#3949ab" stroke-width="2"/>',
+  goto: '<rect width="40" height="40" fill="#e8eaf6"/><path d="M6 20h22M22 12l8 8-8 8" stroke="#3949ab" stroke-width="4" fill="none"/>',
+  free: '<rect width="40" height="40" fill="#e0f7fa"/><rect x="6" y="18" width="28" height="10" rx="3" fill="#29b6f6"/><path d="M11 18l4-6h10l4 6z" fill="#0288d1"/><circle cx="12" cy="29" r="3" fill="#333"/><circle cx="28" cy="29" r="3" fill="#333"/>'
+};
+const ICON_BY_NAME = {
+  'Sunny Street': 'street', 'Lemon Café': 'cafe', 'Bus Stop': 'bus', 'Mango Market': 'market', 'Bakery': 'bakery',
+  'Toy Shop': 'toy', 'Park View': 'park', 'Salon': 'salon', 'Siya Tower': 'tower', 'Rooftop Garden': 'garden',
+  'Ice Cream Cove': 'icecream', 'Harbour View': 'park', 'Cinema Lane': 'market', 'Lantern Row': 'street',
+  'Riverside Walk': 'park', 'Pizza Corner': 'cafe', 'Book Nook': 'toy', 'Bike Hub': 'bus', 'Garden Court': 'garden',
+  'Clock Tower Plaza': 'tower', 'Music Street': 'market', 'Sunset Hill': 'park', 'Fountain Square': 'park',
+  'Coral Bay': 'icecream', 'Pearl Avenue': 'salon', 'Stargaze Heights': 'tower', 'Maple Crescent': 'street', 'Kite Field': 'park'
+};
+const ICON_BY_TYPE = { start: 'start', chance: 'question', tax: 'tax', jail: 'jail', goto: 'goto', free: 'free' };
+function iconSvg(t) {
+  const key = ICON_BY_NAME[t.n] || ICON_BY_TYPE[t.t] || (t.t === 'prop' ? 'street' : 'boom');
+  return `<svg viewBox="0 0 40 40" width="26" height="26" role="img" aria-label="${t.n}">${ICONS[key] || ''}</svg>`;
+}
+
+// ---------- Chance cards (the six effects from the master script) ----------
+const CARDS = [
+  { txt: 'Virtual cash bonus: +R500', fx: (p) => { p.cash += 500; } },
+  { txt: 'Property discount: your next purchase costs 25% less', fx: (p) => { p.discount = true; } },
+  { txt: 'Development voucher: your next house is free', fx: (p) => { p.devFree = true; } },
+  { txt: 'Gold bonus: +50 gold coins', fx: (p) => { p.gold += 50; } },
+  { txt: 'City tax exemption: your next tax tile is free', fx: (p) => { p.taxFree = true; } },
+  { txt: 'Free building upgrade: one free house on a property you own', fx: (p, pi) => {
+      const spots = TILES.map((_, j) => j).filter(j => owner[j] === pi && houses[j] < MAX_HOUSES);
+      if (spots.length) { const j = spots[Math.floor(Math.random() * spots.length)]; houses[j]++; log(`${p.name} got a free house on ${TILES[j].n}`); }
+      else log(`${p.name} has no property to upgrade yet`);
+  } }
+];
+
+// ---------- Players and state ----------
+let players = [
+  { name: 'Siya', color: '#e8453c', pos: 0, cash: START_CASH, gold: START_GOLD, jail: 0, human: true, active: true, discount: false, devFree: false, taxFree: false },
+  { name: 'Bot', color: '#1a73e8', pos: 0, cash: START_CASH, gold: START_GOLD, jail: 0, human: false, active: true, discount: false, devFree: false, taxFree: false }
+];
+const owner = Array(40).fill(-1);
+const houses = Array(40).fill(0);     // 0-4 houses, 5 = hotel
+const MAX_HOUSES = 4;
+const HOTEL = 5;
+const RENT_MULT = [1, 3, 5, 7, 9, 12];
+let turnIdx = 0, round = 1, over = false, canBuild = false;
+
+const houseCost = i => Math.round(TILES[i].p * 0.5);
+const buildCost = i => houses[i] === MAX_HOUSES ? TILES[i].p : houseCost(i);
+const rentOf = i => TILES[i].r * RENT_MULT[houses[i]];
+const humanIndex = () => players.findIndex(p => p.human);
+const fmt = n => 'R' + Math.round(n).toLocaleString('en-ZA');
+const devLabel = i => houses[i] === HOTEL ? '🏨 hotel' : (houses[i] ? '🏠'.repeat(houses[i]) : '');
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+// ---------- Board ----------
+const boardEl = $('board');
+const center = boardEl.querySelector('.center');
+const tileEls = TILES.map((t, i) => {
+  const [r, c] = COORDS[i];
+  const d = document.createElement('div');
+  d.className = 'tile' + (t.t === 'prop' ? '' : ' special');
+  d.style.gridRow = r;
+  d.style.gridColumn = c;
+  d.innerHTML = `<div class="band"></div><div class="icon">${iconSvg(t)}</div><div class="name">${t.n}</div>` +
+    `<div class="price">${t.t === 'prop' ? fmt(t.p) : ''}</div><div class="houses"></div><div class="tokens"></div>`;
+  d.onclick = () => tileClicked(i);
+  boardEl.insertBefore(d, center);
+  return d;
+});
+
+function log(msg) {
+  const li = document.createElement('li');
+  li.textContent = msg;
+  $('log').prepend(li);
+  while ($('log').children.length > 80) $('log').lastChild.remove();
+}
+function status(msg) { $('status').textContent = msg; }
+
+function render() {
+  TILES.forEach((t, i) => {
+    const el = tileEls[i];
+    el.querySelector('.band').style.background = t.c || '#cfd8dc';
+    el.style.outline = owner[i] >= 0 ? `3px solid ${players[owner[i]].color}` : 'none';
+    el.style.outlineOffset = '-3px';
+    el.querySelector('.houses').textContent = devLabel(i);
+    el.classList.toggle('buildable', canBuild && owner[i] === humanIndex());
+    const tk = el.querySelector('.tokens');
+    tk.innerHTML = '';
+    players.forEach(p => {
+      if (p.active && p.pos === i) {
+        const s = document.createElement('div');
+        s.className = 'tok';
+        s.style.background = p.color;
+        s.textContent = p.name[0];
+        tk.appendChild(s);
+      }
+    });
+  });
+  $('info').innerHTML = players.map((p, i) => {
+    const owned = owner.map((o, j) => o === i ? TILES[j].n + (houses[j] === HOTEL ? ' 🏨' : (houses[j] ? ` 🏠${houses[j]}` : '')) : null).filter(Boolean);
+    const state = !p.active ? ' (out)' : (p.jail ? ' (skipping turn)' : '');
+    return `<div class="pl" style="border-left:6px solid ${p.color}"><b>${p.name}</b>${state}: ${fmt(p.cash)} · ${p.gold} gold<br>` +
+      `<small>Properties: ${owned.length ? owned.join(', ') : 'none'}</small></div>`;
+  }).join('');
+}
+
+// ---------- Prompts ----------
+function ask(options) {
+  return new Promise(resolve => {
+    const box = $('actions');
+    box.innerHTML = '';
+    options.forEach(o => {
+      const b = document.createElement('button');
+      b.textContent = o.label;
+      b.dataset.id = o.id;
+      b.onclick = () => { box.innerHTML = ''; resolve(o.id); };
+      box.appendChild(b);
+    });
+  });
+}
+function modal(html, options) {
+  return new Promise(resolve => {
+    const m = $('modal');
+    m.innerHTML = `<div class="modal-box">${html}<div class="mbtns"></div></div>`;
+    m.style.display = 'flex';
+    const box = m.querySelector('.mbtns');
+    options.forEach(o => {
+      const b = document.createElement('button');
+      b.textContent = o.label;
+      b.dataset.id = o.id;
+      b.onclick = () => { m.style.display = 'none'; m.innerHTML = ''; resolve(o.id); };
+      box.appendChild(b);
+    });
+  });
+}
+
+// ---------- Dice ----------
+function die(n) { return `<div class="die" title="${n}"><span>${n}</span></div>`; }
+// Dice rattle, made in the browser (no audio file needed). Clicks slow down as the dice settle.
+let audioCtx = null;
+function diceSound(ms = 1300) {
+  if (localStorage.getItem(SOUND_KEY) === 'off') return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { return; }
+  const t0 = audioCtx.currentTime, n = 22;
+  for (let i = 0; i < n; i++) {
+    const when = t0 + (ms / 1000) * Math.pow(i / n, 1.6);
+    const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.05), audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.exp(-j / (d.length * 0.15));
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const f = audioCtx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.value = 1800 + Math.random() * 1800; f.Q.value = 1.2;
+    const g = audioCtx.createGain(); g.gain.value = 0.5 * (1 - i / n) + 0.15;
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(when);
+  }
+}
+
+async function rollDice() {
+  diceSound();
+  const d = $('dice');
+  const roller = $('roller-img');
+  let a = 1, b = 1;
+  roller.classList.add('shake');
+  const icon = $('dice-icon');
+  icon.hidden = false;
+  icon.classList.add('spin');
+  roller.currentTime = 0;
+  roller.play().catch(() => {});
+  for (let k = 0; k < 30; k++) {
+    a = 1 + Math.floor(Math.random() * 6);
+    b = 1 + Math.floor(Math.random() * 6);
+    d.innerHTML = die(a) + die(b);
+    await sleep(50);
+  }
+  roller.classList.remove('shake');
+  roller.pause();
+  icon.classList.remove('spin');
+  icon.hidden = true;
+  return [a, b];
+}
+
+// ---------- Movement and landing ----------
+async function move(p, steps) {
+  for (let s = 0; s < steps; s++) {
+    p.pos = (p.pos + 1) % 40;
+    if (p.pos === 0) { p.cash += SALARY; log(`${p.name} passed START: +${fmt(SALARY)}`); }
+    render();
+    await sleep(140);
+  }
+}
+
+// Money out of a player. If they cannot pay, they go out of the game.
+function charge(p, amount, toIndex) {
+  p.cash -= amount;
+  if (toIndex != null) players[toIndex].cash += amount;
+  if (toIndex === 0 && players[0].human && profile) { profile.rentCollected += amount; checkAchievements(); }
+  checkBankrupt(p);
+}
+
+function checkBankrupt(p) {
+  if (!p.active || p.cash >= 0) return;
+  p.active = false;
+  owner.forEach((o, j) => { if (o === players.indexOf(p)) { owner[j] = -1; houses[j] = 0; } });
+  log(`${p.name} cannot pay and is out of the game. Their properties return to the bank.`);
+}
+
+async function buyPrompt(p, pi, i) {
+  const t = TILES[i];
+  const price = p.discount ? Math.round(t.p * 0.75) : t.p;
+  const html = `<h2>${t.n}</h2>` +
+    `<div class="row"><span>Property price</span><b>${fmt(price)}${p.discount ? ' (25% off)' : ''}</b></div>` +
+    `<div class="row"><span>Current rent</span><b>${fmt(t.r)}</b></div>` +
+    `<div class="row"><span>Development cost</span><b>${fmt(houseCost(i))} per house</b></div>` +
+    `<p style="font-size:13px;color:#555">Your cash: ${fmt(p.cash)}</p>`;
+  const choice = await modal(html, [
+    { id: 'buy', label: `BUY PROPERTY (${fmt(price)})` },
+    { id: 'skip', label: 'SKIP' }
+  ]);
+  if (choice === 'buy') {
+    if (p.cash < price) { log(`${p.name} cannot afford ${t.n}`); return; }
+    p.cash -= price;
+    if (p.discount) { p.discount = false; log(`${p.name} used the property discount`); }
+    owner[i] = pi;
+    log(`${p.name} bought ${t.n} for ${fmt(price)}`);
+    checkAchievements();
+  } else {
+    log(`${p.name} skipped ${t.n}`);
+  }
+}
+
+async function resolve(p, pi) {
+  if (!p.active) return;
+  const t = TILES[p.pos];
+  status(`${p.name} landed on ${t.n}`);
+
+  if (t.t === 'prop') {
+    if (owner[p.pos] === -1) {
+      if (p.human) {
+        const price = p.discount ? Math.round(t.p * 0.75) : t.p;
+        if (p.cash >= price) await buyPrompt(p, pi, p.pos);
+        else log(`Not enough cash to buy ${t.n}`);
+      } else {
+        const price = t.p;
+        if (p.cash - price >= 3000 && Math.random() < 0.7) {
+          p.cash -= price;
+          owner[p.pos] = pi;
+          log(`${p.name} bought ${t.n} for ${fmt(price)}`);
+        } else {
+          log(`${p.name} passed on ${t.n}`);
+        }
+      }
+    } else if (owner[p.pos] !== pi) {
+      const rent = rentOf(p.pos);
+      const o = owner[p.pos];
+      charge(p, rent, o);
+      log(`${p.name} pays ${fmt(rent)} rent to ${players[o].name} at ${t.n}${houses[p.pos] ? (houses[p.pos] === HOTEL ? ' (hotel)' : ` (${houses[p.pos]} house${houses[p.pos] === 1 ? '' : 's'})`) : ''}`);
+    }
+  } else if (t.t === 'tax') {
+    if (p.taxFree) { p.taxFree = false; log(`${p.name} used a city tax exemption on ${t.n}`); }
+    else { charge(p, t.a, null); log(`${p.name} pays ${fmt(t.a)} ${t.n}`); }
+  } else if (t.t === 'chance') {
+    const card = CARDS[Math.floor(Math.random() * CARDS.length)];
+    log(`${p.name} draws a Chance card: ${card.txt}`);
+    card.fx(p, pi);
+  } else if (t.t === 'goto') {
+    p.pos = POLICE_POS;
+    p.jail = 1;
+    log(`${p.name} was sent to the POLICE and will skip the next turn`);
+  } else if (t.t === 'jail') {
+    log(`${p.name} is just visiting the POLICE`);
+  }
+  checkEnd();
+  render();
+}
+
+// ---------- Development (houses and hotels) ----------
+function tryBuild(i, pi) {
+  const p = players[pi];
+  let cost = buildCost(i);
+  const free = p.devFree && houses[i] < MAX_HOUSES;
+  if (free) cost = 0;
+  if (owner[i] !== pi || houses[i] >= HOTEL || p.cash < cost) return false;
+  p.cash -= cost;
+  houses[i]++;
+  if (free) { p.devFree = false; }
+  if (houses[i] === HOTEL) log(`${p.name} upgraded ${TILES[i].n} to a hotel for ${fmt(cost)}`);
+  else log(`${p.name} built a house on ${TILES[i].n} for ${fmt(cost)} (${houses[i]}/${MAX_HOUSES})`);
+  render();
+  checkAchievements();
+  return true;
+}
+
+function tileClicked(i) {
+  if (!canBuild) return;
+  const hi = humanIndex();
+  if (owner[i] !== hi) { status(`You only build on your own properties. ${TILES[i].n} is not yours.`); return; }
+  if (houses[i] >= HOTEL) { status(`${TILES[i].n} already has a hotel.`); return; }
+  const cost = buildCost(i);
+  if (!tryBuild(i, hi)) { status(`Not enough cash for ${houses[i] === MAX_HOUSES ? 'a hotel' : 'a house'} (${fmt(cost)}).`); return; }
+  status(houses[i] === HOTEL ? `Hotel built on ${TILES[i].n}. Roll when ready.` : `House built on ${TILES[i].n}. Roll when ready.`);
+}
+
+function botBuild(pi) {
+  const p = players[pi];
+  for (let i = 0; i < 40; i++) {
+    if (owner[i] === pi && houses[i] < HOTEL && p.cash - buildCost(i) >= 3000 && Math.random() < 0.5) {
+      tryBuild(i, pi);
+      return;
+    }
+  }
+}
+
+// ---------- Turns ----------
+async function takeTurn(pi) {
+  const p = players[pi];
+  if (!p.active) return;
+  if (p.jail > 0) {
+    p.jail--;
+    log(`${p.name} is at the POLICE and skips this turn`);
+    render();
+    await sleep(500);
+    return;
+  }
+  let doubles = 0;
+  while (true) {
+    if (p.human) {
+      canBuild = true;
+      render();
+      status('Your turn: tap a property you own to build, then roll.');
+      await ask([{ id: 'roll', label: '🎲 Roll dice' }]);
+      canBuild = false;
+      render();
+    } else {
+      status(`${p.name} is rolling...`);
+      await sleep(600);
+    }
+    const [a, b] = await rollDice();
+    log(`${p.name} rolled ${a} + ${b} = ${a + b}`);
+    if (a === b) doubles++; else doubles = 0;
+    if (doubles === 3) {
+      log(`${p.name} rolled three doubles and goes to the POLICE!`);
+      p.pos = POLICE_POS;
+      p.jail = 1;
+      render();
+      return;
+    }
+    await move(p, a + b);
+    await resolve(p, pi);
+    if (over || !p.active || a !== b || p.jail > 0) return;
+  }
+}
+
+// ---------- Game end ----------
+function activeCount() { return players.filter(p => p.active).length; }
+
+function checkEnd() {
+  if (over) return;
+  if (activeCount() <= 1) endGame('Only one player is still in the game.');
+}
+
+function valueOf(pi) {
+  let total = players[pi].cash, property = 0, building = 0;
+  owner.forEach((o, j) => {
+    if (o !== pi) return;
+    property += TILES[j].p;
+    if (houses[j] === HOTEL) building += 4 * houseCost(j) + TILES[j].p;
+    else building += houses[j] * houseCost(j);
+  });
+  total += property + building;
+  return { cash: players[pi].cash, property, building, total };
+}
+
+async function endGame(reason) {
+  if (over) return;
+  over = true;
+  const scores = players.map((p, i) => ({ p, i, v: valueOf(i) })).filter(s => s.p.active);
+  if (!scores.length) return;
+  scores.sort((a, b) => b.v.total - a.v.total);
+  const w = scores[0];
+  const rows = players.map((p, i) => {
+    const v = valueOf(i);
+    return `<div class="row"><span>${p.name}${p.active ? '' : ' (out)'}</span><b>${fmt(v.total)}</b></div>` +
+      `<p style="font-size:12px;color:#555;margin:2px 0 8px">Cash ${fmt(v.cash)} · Property ${fmt(v.property)} · Buildings ${fmt(v.building)}</p>`;
+  }).join('');
+  log(`Game over: ${w.p.name} wins with ${fmt(w.v.total)}`);
+  if (profile) {
+    profile.gamesPlayed++;
+    if (w.p.human) { profile.wins++; players[0].gold += 100; }
+    profile.gold = players[0].gold;
+    profile.bestWorth = Math.max(profile.bestWorth, valueOf(0).total);
+    checkAchievements();
+    saveProfile();
+  }
+  status(`${w.p.name} wins!`);
+  await modal(`<h2>${w.p.name} wins!</h2><p style="font-size:13px">${reason}</p>${rows}`, [{ id: 'again', label: 'Play again' }]);
+  location.reload();
+}
+
+async function gameLoop() {
+  while (!over) {
+    await takeTurn(turnIdx);
+    if (over) break;
+    if (!players[turnIdx].human && players[turnIdx].active) botBuild(turnIdx);
+    checkAchievements();
+    checkEnd();
+    if (over) break;
+    turnIdx = (turnIdx + 1) % players.length;
+    if (turnIdx === 0) {
+      round++;
+      log(`Round ${round} of ${MAX_ROUNDS}`);
+      if (round > MAX_ROUNDS) { endGame(`The game reached its limit of ${MAX_ROUNDS} rounds.`); break; }
+    }
+    render();
+  }
+}
+
+// ---------- Profile and saved progress (stored on this device) ----------
+const PROFILE_KEY = 'siyaTycoon.profile';
+const SOUND_KEY = 'siyaTycoon.sound';
+const AVATARS = [
+  { id: 'classic', src: '../prototype/siya.webp' },
+  { id: 'scooter', src: '../prototype/siya-roller.webp' },
+  { id: 'gold', src: '../prototype/siya.webp', exclusive: true }
+];
+function withDefaults(p) {
+  return Object.assign({ daily: { streak: 0, last: null }, achv: {}, points: 0, unlockedAvatars: ['classic', 'scooter'], bestWorth: 0 }, p);
+}
+let profile = (() => { const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); return p ? withDefaults(p) : null; })();
+let selAvatar = 'classic';
+let gameStarted = false;
+
+function saveProfile() { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
+function showScreen(id) {
+  document.querySelectorAll('#menu .menu-card').forEach(c => { c.hidden = c.id !== id; });
+}
+function initMenu() {
+  document.body.classList.add('menu-open');
+  if (!profile) { openProfile(true); return; }
+  $('welcome').textContent = profile.username;
+  showScreen('scr-main');
+}
+function renderAvatars() {
+  const unlocked = profile ? profile.unlockedAvatars : ['classic', 'scooter'];
+  $('avatars').innerHTML = AVATARS.map(a => {
+    const locked = !unlocked.includes(a.id);
+    return `<img class="avatar ${a.id === selAvatar ? 'sel' : ''} ${a.exclusive ? 'gold' : ''} ${locked ? 'locked' : ''}" data-id="${a.id}" data-locked="${locked}" src="${a.src}" alt="${a.id} avatar">`;
+  }).join('');
+}
+function openProfile(create) {
+  $('profile-title').textContent = create ? 'Create your player' : 'My profile';
+  $('pname').value = profile && !create ? profile.username : '';
+  selAvatar = profile ? profile.avatar : 'classic';
+  renderAvatars();
+  $('profile-back').hidden = create;
+  $('profile-save').textContent = create ? 'Create player' : 'Save';
+  $('profile-msg').textContent = '';
+  $('profile-stats').innerHTML = profile && !create
+    ? `<div class="stat-row"><span>Gold coins</span><b>${profile.gold}</b></div>` +
+      `<div class="stat-row"><span>Games played</span><b>${profile.gamesPlayed}</b></div>` +
+      `<div class="stat-row"><span>Wins</span><b>${profile.wins}</b></div>` +
+      `<div class="stat-row"><span>Rent collected</span><b>${fmt(profile.rentCollected)}</b></div>`
+    : '';
+  showScreen('scr-profile');
+}
+function saveProfileForm() {
+  const name = $('pname').value.trim();
+  if (!/^[A-Za-z0-9 ]{2,16}$/.test(name)) { $('profile-msg').textContent = 'Use 2–16 letters or numbers.'; return; }
+  if (!profile) {
+    profile = withDefaults({ username: name, avatar: selAvatar, gold: START_GOLD, voucher: 1, gamesPlayed: 0, wins: 0, rentCollected: 0, createdAt: Date.now() });
+  } else {
+    profile.username = name;
+    profile.avatar = selAvatar;
+  }
+  saveProfile();
+  $('welcome').textContent = profile.username;
+  showScreen('scr-main');
+}
+function renderLeaderboard() {
+  const rows = profile ? [profile] : [];
+  $('lb').innerHTML = '<tr><th>Player</th><th>Wins</th><th>Games</th><th>Gold</th></tr>' +
+    (rows.length
+      ? rows.map(p => `<tr><td>${p.username}</td><td>${p.wins}</td><td>${p.gamesPlayed}</td><td>${p.gold}</td></tr>`).join('')
+      : '<tr><td colspan="4">No players yet. Create a player to start.</td></tr>');
+  showScreen('scr-board');
+}
+
+// ---------- Starting and quitting a game ----------
+function startGame(count = 2) {
+  if (!profile) { openProfile(true); return; }
+  gameStarted = true;
+  document.body.classList.remove('menu-open');
+  const COLORS = ['#e8453c', '#1a73e8', '#34a853', '#fbbc04', '#a142f4', '#ff6d00'];
+  players = Array.from({ length: count }, (_, i) => ({
+    name: i === 0 ? profile.username : 'Bot ' + i,
+    color: COLORS[i], pos: 0,
+    cash: START_CASH, gold: i === 0 ? profile.gold : START_GOLD,
+    jail: 0, human: i === 0, active: true, discount: false, devFree: false, taxFree: false
+  }));
+  // Starter property voucher: one free unowned property for the first game.
+  if (profile.voucher > 0) {
+    const free = TILES.map((_, j) => j).filter(j => TILES[j].t === 'prop' && owner[j] === -1);
+    const j = free[Math.floor(Math.random() * free.length)];
+    owner[j] = 0;
+    profile.voucher--;
+    saveProfile();
+    log(`Starter voucher: ${players[0].name} received ${TILES[j].n} for free`);
+  }
+  document.querySelector('.portrait').src = (AVATARS.find(a => a.id === profile.avatar) || AVATARS[0]).src;
+  checkAchievements();
+  render();
+  log('Welcome to Siya City Tycoon. Siya goes first!');
+  gameLoop();
+}
+function quitGame() {
+  if (!over && gameStarted && !confirm('Go to the main menu? This game will end and count as played.')) return;
+  if (gameStarted && profile && !over) {
+    profile.gamesPlayed++;
+    profile.gold = players[0].gold;
+    saveProfile();
+  }
+  location.reload();
+}
+
+// ---------- Menu wiring ----------
+$('btn-play').onclick = () => { if (!profile) openProfile(true); else showScreen('scr-players'); };
+$('btn-single').onclick = $('btn-play').onclick;
+$('btn-ludo').onclick = () => { location.href = 'ludo.html'; };
+$('btn-pool').onclick = () => { location.href = 'pool.html'; };
+document.querySelectorAll('[data-count]').forEach(b => b.onclick = () => startGame(Number(b.dataset.count)));
+$('btn-profile').onclick = () => openProfile(false);
+$('btn-board').onclick = renderLeaderboard;
+$('btn-achv').onclick = renderAchievements;
+$('btn-daily').onclick = () => { renderDaily(); showScreen('scr-daily'); };
+$('daily-claim').onclick = claimDaily;
+$('btn-settings').onclick = () => {
+  $('sound').checked = localStorage.getItem(SOUND_KEY) !== 'off';
+  showScreen('scr-settings');
+};
+$('sound').onchange = e => localStorage.setItem(SOUND_KEY, e.target.checked ? 'on' : 'off');
+$('reset-btn').onclick = () => {
+  if (!confirm('Delete your player and all saved progress on this device?')) return;
+  localStorage.removeItem(PROFILE_KEY);
+  location.reload();
+};
+$('profile-save').onclick = saveProfileForm;
+$('avatars').onclick = e => {
+  const id = e.target.dataset && e.target.dataset.id;
+  if (id) {
+    if (e.target.dataset.locked === 'true') { $('profile-msg').textContent = 'Locked: the Gold avatar unlocks on day 7 of daily rewards.'; return; }
+    selAvatar = id; renderAvatars();
+  }
+};
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showScreen('scr-main'));
+$('quit-btn').onclick = quitGame;
+
+// ---------- Daily rewards: 7-day cycle, streak resets if a day is missed ----------
+const DAILY = [
+  { label: '100 gold', gold: 100 },
+  { label: '200 gold', gold: 200 },
+  { label: '300 gold', gold: 300 },
+  { label: '500 gold', gold: 500 },
+  { label: '1,000 gold', gold: 1000 },
+  { label: 'Special chest', chest: true },
+  { label: 'Gold avatar', avatar: 'gold' }
+];
+function localDay(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function yesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return localDay(d); }
+function dailyState() {
+  const d = profile.daily;
+  const claimedToday = d.last === localDay();
+  const nextStreak = claimedToday ? d.streak : (d.last === yesterdayKey() ? d.streak + 1 : 1);
+  return { claimedToday, nextStreak, day: ((nextStreak - 1) % 7) + 1 };
+}
+function renderDaily() {
+  const st = dailyState();
+  $('daily-grid').innerHTML = DAILY.map((r, i) => {
+    const n = i + 1;
+    const cls = n === st.day ? 'today' : '';
+    return `<div class="day ${cls}"><b>Day ${n}</b><br><small>${r.label}</small></div>`;
+  }).join('');
+  $('daily-claim').disabled = st.claimedToday;
+  $('daily-claim').textContent = st.claimedToday ? 'Claimed today' : `Claim day ${st.day}`;
+  $('daily-msg').textContent = st.claimedToday
+    ? 'Come back tomorrow for the next reward.'
+    : `Streak: ${profile.daily.streak} day(s). Missing a day resets it to day 1.`;
+}
+function claimDaily() {
+  const st = dailyState();
+  if (st.claimedToday) return;
+  const reward = DAILY[st.day - 1];
+  profile.daily = { streak: st.nextStreak, last: localDay() };
+  let msg;
+  if (reward.gold) {
+    profile.gold += reward.gold;
+    msg = `${reward.gold} gold coins`;
+  } else if (reward.chest) {
+    if (Math.random() < 0.5) {
+      const g = 250 + 50 * Math.floor(Math.random() * 11);
+      profile.gold += g;
+      msg = `${g} gold coins from the chest`;
+    } else {
+      profile.voucher += 1;
+      msg = 'a starter property voucher from the chest';
+    }
+  } else if (reward.avatar) {
+    if (!profile.unlockedAvatars.includes(reward.avatar)) profile.unlockedAvatars.push(reward.avatar);
+    msg = 'the exclusive Gold avatar';
+  }
+  saveProfile();
+  renderDaily();
+  $('daily-msg').textContent = `Day ${st.day} claimed: ${msg}.`;
+}
+
+// ---------- Achievements: badges, gold and points (gameplay only) ----------
+const ACHIEVEMENTS = [
+  { id: 'first_buy', name: 'First property', desc: 'Buy your first property', gold: 100, badge: '🏠', test: s => s.owned >= 1 },
+  { id: 'first_hotel', name: 'First hotel', desc: 'Build your first hotel', gold: 200, badge: '🏨', test: s => s.hotels >= 1 },
+  { id: 'five_props', name: 'Own five properties', desc: 'Own 5 properties in one game', gold: 300, badge: '🏙️', test: s => s.owned >= 5 },
+  { id: 'rent_10k', name: 'Collect R10,000 rent', desc: 'Collect R10,000 rent in total', gold: 500, badge: '💰', test: s => s.rent >= 10000 },
+  { id: 'win_5', name: 'Win five games', desc: 'Win five games', gold: 1000, badge: '🏆', test: s => s.wins >= 5 },
+  { id: 'millionaire', name: 'City millionaire', desc: 'Reach R1,000,000 in total value', gold: 1000, badge: '💎', test: s => s.worth >= 1000000 }
+];
+function grantGold(n) {
+  if (gameStarted && !over) players[0].gold += n;
+  else profile.gold += n;
+}
+function checkAchievements() {
+  if (!profile) return;
+  const inGame = gameStarted && !over;
+  let owned = 0, hotels = 0;
+  owner.forEach((o, j) => { if (o === 0) { owned++; if (houses[j] === HOTEL) hotels++; } });
+  const current = inGame ? valueOf(0).total : 0;
+  const s = { owned, hotels, rent: profile.rentCollected, wins: profile.wins, worth: Math.max(current, profile.bestWorth) };
+  ACHIEVEMENTS.forEach(a => {
+    if (profile.achv[a.id] || !a.test(s)) return;
+    profile.achv[a.id] = true;
+    profile.points += 10;
+    grantGold(a.gold);
+    if (inGame) log(`Achievement unlocked: ${a.badge} ${a.name} (+${a.gold} gold)`);
+    saveProfile();
+  });
+}
+function renderAchievements() {
+  const rows = ACHIEVEMENTS.map(a => {
+    const got = !!profile.achv[a.id];
+    return `<div class="ach ${got ? 'got' : ''}"><span class="badge">${got ? a.badge : '🔒'}</span>` +
+      `<div><b>${a.name}</b><br><small>${a.desc}</small></div>` +
+      `<div class="ach-reward">${got ? 'Unlocked' : '+' + a.gold + ' gold'}</div></div>`;
+  }).join('');
+  $('ach-list').innerHTML = rows + `<p style="font-size:13px"><b>Achievement points:</b> ${profile.points}</p>`;
+  showScreen('scr-achv');
+}
+
+initMenu();
+</script>
+</body>
+</html>
