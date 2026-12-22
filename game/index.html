@@ -53,6 +53,17 @@
   #log { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 12px; }
   #log li { padding: 3px 0; border-bottom: 1px solid #eee; }
   .hint { font-size: 12px; color: #666; margin-top: 10px; }
+  /* My city view */
+  .cty-wrap { width: min(580px, 84vw); }
+  .modal-box:has(.cty-wrap) { width: min(620px, 94vw); }
+  .cty-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-height: 58vh; overflow-y: auto; width: 100%; padding: 2px; box-sizing: border-box; }
+  .cty-card { width: 140px; box-sizing: border-box; background: #f5fbf4; border-radius: 10px; padding: 8px 6px; text-align: center; box-shadow: 0 1px 3px #0002; }
+  .cty-name { font-weight: 700; font-size: 13px; color: #222; }
+  .cty-bld { font-size: 26px; min-height: 40px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; }
+  .cty-bld.empty { font-size: 11px; color: #888; font-style: italic; }
+  .cty-bld.hotel { font-size: 42px; }
+  .cty-card small { font-size: 11px; color: #555; }
+  .cty-sum { font-size: 14px; color: #555; margin: 0 0 10px; }
   details.sec summary { font-size: 15px; font-weight: 700; padding: 6px 0; cursor: pointer; }
   #modal { position: fixed; inset: 0; background: #0008; display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal-box { background: #fff; border-radius: 16px; padding: 20px; width: min(360px, 94vw); text-align: center; box-shadow: 0 8px 30px #0006; }
@@ -237,6 +248,7 @@
     <ul id="log"></ul>
   </details>
   <p class="hint">Tap <b>Roll dice</b> on your turn. Landing on an unowned property opens a purchase window. Rent goes to the owner. On your roll step, tap a property you own to add a house (half the price) or a hotel after 4 houses (full price). The game ends after 40 rounds, or when only one player is still in the game.</p>
+  <button id="city-btn">🏙️ My city</button>
   <button id="quit-btn" class="home-btn">🏠 Home</button>
 </aside>
 
@@ -895,6 +907,27 @@ $('avatars').onclick = e => {
 };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showScreen('scr-main'));
 $('quit-btn').onclick = quitGame;
+$('city-btn').onclick = renderCity;
+
+// Shows every property the player owns, with its houses or hotel and rent.
+function renderCity() {
+  const hi = humanIndex();
+  const mine = owner.map((o, j) => o === hi ? j : -1).filter(j => j >= 0);
+  if (!mine.length) {
+    modal('<h2>My city</h2><p style="font-size:14px;color:#555">You do not own any property yet. Buy one to start your city.</p>', [{ id: 'ok', label: 'Close' }]);
+    return;
+  }
+  let houseCount = 0, hotels = 0;
+  const cards = mine.map(j => {
+    const t = TILES[j], h = houses[j];
+    if (h === HOTEL) hotels++; else houseCount += h;
+    const building = h === HOTEL ? '<div class="cty-bld hotel">🏨</div>'
+      : h === 0 ? '<div class="cty-bld empty">empty lot</div>'
+      : `<div class="cty-bld">${'🏠'.repeat(h)}</div>`;
+    return `<div class="cty-card" style="border-top:6px solid ${t.c}"><div class="cty-name">${t.n}</div>${building}<small>Rent ${fmt(rentOf(j))} · ${devLabel(j) || 'no buildings'}</small></div>`;
+  }).join('');
+  modal(`<div class="cty-wrap"><h2>My city</h2><p class="cty-sum">${mine.length} properties · ${houseCount} houses · ${hotels} hotels</p><div class="cty-grid">${cards}</div></div>`, [{ id: 'ok', label: 'Close' }]);
+}
 
 // ---------- Daily rewards: 7-day cycle, streak resets if a day is missed ----------
 const DAILY = [
