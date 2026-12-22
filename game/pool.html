@@ -390,9 +390,18 @@ function drawAim() {
     ctx.beginPath(); ctx.arc(bestP.px, bestP.py, PR + 3 + 3 * pulse, 0, Math.PI * 2); ctx.stroke();
   }
   drawStick(dx, dy, pull);
-  const p = pull / MAXPULL;
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(20, H - 14, 120, 8);
-  ctx.fillStyle = p > 0.75 ? '#ff5252' : '#ffd54a'; ctx.fillRect(20, H - 14, 120 * p, 8);
+  // Power meter across the top of the table: how hard the shot will hit, with this cue's power applied
+  const eff = Math.min(1, pull / MAXPULL * CUE_POWER[settings.cue]);
+  const bx = W / 2 - 150, by = 6, bw = 300, bh = 20;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+  g.addColorStop(0, '#4caf50'); g.addColorStop(0.6, '#ffd54a'); g.addColorStop(1, '#ff5252');
+  ctx.fillStyle = g; ctx.fillRect(bx, by, bw * eff, bh);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.fillText(`POWER ${Math.round(eff * 100)}%`, W / 2, by + bh - 5);
+  ctx.shadowBlur = 0; ctx.textAlign = 'left';
 }
 
 function draw() {
