@@ -64,6 +64,16 @@
   .cty-bld.hotel { font-size: 42px; }
   .cty-card small { font-size: 11px; color: #555; }
   .cty-sum { font-size: 14px; color: #555; margin: 0 0 10px; }
+  /* Street view: owned properties drawn as buildings along a street */
+  .cty-street { display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; padding: 12px 8px 0; min-height: 190px; border-radius: 12px 12px 0 0; background: linear-gradient(#9fd8ff, #e6f6ff); }
+  .cty-b { flex: 0 0 74px; display: flex; flex-direction: column; align-items: center; }
+  .cty-roof { height: 22px; font-size: 18px; line-height: 22px; }
+  .cty-body { width: 74px; border-radius: 4px 4px 0 0; box-shadow: inset -6px 0 0 #0002; padding: 6px 6px 0; box-sizing: border-box; }
+  .cty-body.lot { background: repeating-linear-gradient(90deg, #bdbdbd 0 8px, #cfcfcf 8px 16px); height: 18px; border-radius: 2px; }
+  .cty-win { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .cty-win i { display: block; height: 9px; background: #fff; opacity: 0.85; border-radius: 2px; }
+  .cty-b small { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; background: #2e7d32; color: #fff; font-size: 10px; padding: 2px 3px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .cty-ground { height: 12px; background: #5d5d5d; margin-bottom: 10px; border-radius: 0 0 4px 4px; }
   details.sec summary { font-size: 15px; font-weight: 700; padding: 6px 0; cursor: pointer; }
   #modal { position: fixed; inset: 0; background: #0008; display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal-box { background: #fff; border-radius: 16px; padding: 20px; width: min(360px, 94vw); text-align: center; box-shadow: 0 8px 30px #0006; }
@@ -918,6 +928,15 @@ function renderCity() {
     return;
   }
   let houseCount = 0, hotels = 0;
+  const street = mine.map(j => {
+    const t = TILES[j], h = houses[j];
+    const floors = h === HOTEL ? 6 : h;
+    if (h === 0) return `<div class="cty-b"><div class="cty-roof"></div><div class="cty-body lot"></div><small>${t.n}</small></div>`;
+    const height = 14 + floors * 22;
+    const wins = '<i></i>'.repeat(Math.max(1, floors) * 3);
+    const roof = h === HOTEL ? '🏨' : '🏠';
+    return `<div class="cty-b"><div class="cty-roof">${roof}</div><div class="cty-body" style="height:${height}px;background:${t.c}"><div class="cty-win">${wins}</div></div><small>${t.n}</small></div>`;
+  }).join('');
   const cards = mine.map(j => {
     const t = TILES[j], h = houses[j];
     if (h === HOTEL) hotels++; else houseCount += h;
@@ -926,7 +945,7 @@ function renderCity() {
       : `<div class="cty-bld">${'🏠'.repeat(h)}</div>`;
     return `<div class="cty-card" style="border-top:6px solid ${t.c}"><div class="cty-name">${t.n}</div>${building}<small>Rent ${fmt(rentOf(j))} · ${devLabel(j) || 'no buildings'}</small></div>`;
   }).join('');
-  modal(`<div class="cty-wrap"><h2>My city</h2><p class="cty-sum">${mine.length} properties · ${houseCount} houses · ${hotels} hotels</p><div class="cty-grid">${cards}</div></div>`, [{ id: 'ok', label: 'Close' }]);
+  modal(`<div class="cty-wrap"><h2>My city</h2><p class="cty-sum">${mine.length} properties · ${houseCount} houses · ${hotels} hotels</p><div class="cty-street">${street}</div><div class="cty-ground"></div><div class="cty-grid">${cards}</div></div>`, [{ id: 'ok', label: 'Close' }]);
 }
 
 // ---------- Daily rewards: 7-day cycle, streak resets if a day is missed ----------
